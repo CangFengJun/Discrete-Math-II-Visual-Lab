@@ -113,6 +113,12 @@
         sigma = [2, 3, 4, 1];
         tau = [2, 1, 3, 4];
         orbitPow = 1;
+      } else if (p === 'perm-conjugate') {
+        tab = 'perm';
+        sn = 4;
+        sigma = [2, 3, 1, 4]; // (1 2 3)
+        tau = [2, 1, 4, 3];   // (1 2)(3 4)
+        orbitPow = 1;
       } else if (p === 's3-triangle') {
         tab = 's3';
       }
@@ -600,6 +606,65 @@
         ),
       ]));
       container.appendChild(distPanel);
+
+      // Permutation Conjugation & Literal Replacement Rule (习题 p.5-6)
+      const conj = M.permConjugate(sigma, tau);
+      const conjPanel = htmlEl('div', { className: 'panel', id: 'perm-conjugate-panel' });
+      conjPanel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+        htmlEl('span', { className: 'panel-title' }, '置换共轭 στσ⁻¹ 与轮换文字替换法则 (习题 p.5–6)'),
+        htmlEl('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } }, [
+          htmlEl('span', { className: 'chip ok' }, `同轮换型 [${conj.tauCycleType.join(',')}]`),
+          htmlEl('span', { className: 'chip ok' }, `同阶 ${conj.tauOrder} · 同奇偶 ${conj.resultParity.label}`),
+          htmlEl('button', {
+            className: 'btn btn-sm btn-primary',
+            onClick: () => {
+              sn = 4;
+              sigma = [2, 3, 1, 4];
+              tau = [2, 1, 4, 3];
+              orbitPow = 1;
+              renderAll();
+            },
+          }, '加载习题 p.5 例: (1 2 3)(1 2)(3 4)(1 2 3)⁻¹'),
+        ]),
+      ]));
+
+      const conjBody = htmlEl('div', { className: 'panel-body' });
+      conjBody.appendChild(htmlEl('div', { className: 'formula-banner info' }, [
+        htmlEl('div', {
+          style: { overflowX: 'auto', maxWidth: '100%' },
+          innerHTML: renderTex(
+            `\\sigma = ${M.permFormatCycle(sigma)},\\ \\tau = ${conj.tauStr} \\\\[4pt] \\sigma\\tau\\sigma^{-1} = ${conj.replacedStr} = ${conj.resultStr}`,
+            true
+          ),
+        }),
+        htmlEl('span', { style: { fontSize: '12px' } },
+          `快捷文字替换：把 τ 不相杂轮换中的每个数字 a 直接替换为 σ(a)（此处 1→${sigma[0]}, 2→${sigma[1]}, ...），无需算逆置换即可直读共轭结果。`),
+      ]));
+
+      const traceWrap = htmlEl('div', { className: 'alg-table-wrap', style: { marginTop: '10px' } });
+      const traceTable = htmlEl('table', { className: 'alg-table' });
+      const tHead = htmlEl('tr', {}, [
+        htmlEl('th', {}, '原元素 b'),
+        ...conj.steps.map((st) => htmlEl('th', {}, String(st.b))),
+      ]);
+      const rowSigInv = htmlEl('tr', {}, [
+        htmlEl('th', {}, 'σ⁻¹(b) = a'),
+        ...conj.steps.map((st) => htmlEl('td', {}, String(st.a))),
+      ]);
+      const rowTauA = htmlEl('tr', {}, [
+        htmlEl('th', {}, 'τ(a)'),
+        ...conj.steps.map((st) => htmlEl('td', {}, String(st.tauA))),
+      ]);
+      const rowOut = htmlEl('tr', {}, [
+        htmlEl('th', {}, 'σ(τ(a)) = στσ⁻¹(b)'),
+        ...conj.steps.map((st) => htmlEl('td', { className: 'hl-ok' }, String(st.image))),
+      ]);
+      traceTable.appendChild(htmlEl('thead', {}, [tHead]));
+      traceTable.appendChild(htmlEl('tbody', {}, [rowSigInv, rowTauA, rowOut]));
+      traceWrap.appendChild(traceTable);
+      conjBody.appendChild(traceWrap);
+      conjPanel.appendChild(conjBody);
+      container.appendChild(conjPanel);
     }
 
     // -------------------------------------------------------------------------

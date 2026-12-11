@@ -117,6 +117,56 @@ function run() {
     assert.equal(gf.subfields.length, M.divisors(n).length);
   }
 
+  // 5. Ch.6 Review Exercises + Ch.7 Lattices & Boolean Algebras
+  const conj = M.permConjugate([2, 3, 1, 4], [2, 1, 4, 3]);
+  assert.equal(conj.replacedStr, '(2 3)(1 4)');
+  assert.deepEqual(conj.result, [4, 3, 2, 1]);
+
+  const S3 = M.createSnGroup(3);
+  assert.equal(M.enumerateSubgroups(S3).subgroups.length, 6);
+  const prodNC = M.subgroupProduct(S3, [0, S3.labels.indexOf('(1 2)')], [0, S3.labels.indexOf('(1 3)')]);
+  assert.equal(prodNC.commutes, false);
+  assert.equal(prodNC.isSubgroup, false);
+
+  const S4 = M.createSnGroup(4);
+  const v4 = [
+    S4.identityIdx,
+    S4.labels.indexOf('(1 2)(3 4)'),
+    S4.labels.indexOf('(1 3)(2 4)'),
+    S4.labels.indexOf('(1 4)(2 3)'),
+  ];
+  assert.equal(M.analyzeCosets(S4, v4).isNormal, true);
+  assert.equal(M.buildQuotientGroup(S4, v4).quotient.order, 6);
+
+  const S30 = M.createDivisorLattice(30);
+  const infoS30 = M.analyzeLattice(S30);
+  assert.equal(infoS30.isBooleanAlgebra, true);
+  assert.equal(M.booleanBasisDecompose(S30).dim, 3);
+
+  const S12 = M.createDivisorLattice(12);
+  assert.equal(M.analyzeLattice(S12).isDistributive, true);
+  assert.equal(M.analyzeLattice(S12).isComplemented, false);
+  const dualS12 = M.dualLattice(S12);
+  assert.deepEqual(dualS12.meetTable, S12.joinTable);
+
+  const cube = M.createCube8P21();
+  assert.equal(M.checkSublattice(cube, [0, 1, 2, 3]).isAlgebraicSublattice, true);
+  const s2Check = M.checkSublattice(cube, [0, 1, 3, 6]);
+  assert.equal(s2Check.isPosetSublattice, true);
+  assert.equal(s2Check.isAlgebraicSublattice, false);
+
+  assert.equal(M.findForbiddenSublattices(M.createDiamondM3()).hasM3, true);
+  assert.equal(M.findForbiddenSublattices(M.createPentagonN5()).hasN5, true);
+  assert.equal(M.analyzeLattice(M.createTailedDiamond()).isComplemented, false);
+
+  const rho3 = M.createPowerSetLattice(['a', 'b', 'c']);
+  const stoneMap = rho3.masks.map((m) =>
+    S30.labels.indexOf(String((m & 1 ? 2 : 1) * (m & 2 ? 3 : 1) * (m & 4 ? 5 : 1)))
+  );
+  const isoStone = M.checkLatticeMap(rho3, S30, stoneMap);
+  assert.equal(isoStone.isIsomorphism, true);
+  assert.equal(isoStone.isBooleanHom, true);
+
   console.log('ALL_MATH_ENGINE_TESTS_PASSED');
 }
 

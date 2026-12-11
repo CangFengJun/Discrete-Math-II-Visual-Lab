@@ -154,6 +154,10 @@
     let compPickA = 1;
     let compPickB = 2;
 
+    let isoMode = 'thm1'; // 'thm1' | 'thm2'
+    let thm1Key = 'z12_nh';
+    let thm2Key = 'd4_nsr';
+
     let selectedHIdx = 0;
 
     function applyPreset(p) {
@@ -194,6 +198,14 @@
         compKey = 'z4_i4_inv';
         compPickA = 1;
         compPickB = 2;
+      } else if (p === 'iso-thm-1') {
+        tab = 'iso12';
+        isoMode = 'thm1';
+        thm1Key = 'z12_nh';
+      } else if (p === 'iso-thm-2') {
+        tab = 'iso12';
+        isoMode = 'thm2';
+        thm2Key = 'd4_nsr';
       } else {
         tab = 'collapse';
         homKey = 'z12_z4';
@@ -230,6 +242,10 @@
             className: `lab-tab ${tab === 'correspond' ? 'active' : ''}`,
             onClick: () => { tab = 'correspond'; renderAll(); },
           }, '子群对应定理 & 易错 HN 吸核膨胀'),
+          htmlEl('button', {
+            className: `lab-tab ${tab === 'iso12' ? 'active' : ''}`,
+            onClick: () => { tab = 'iso12'; renderAll(); },
+          }, '第一 & 第二同构定理 (习题 p.24–27)'),
         ]),
       ]);
       container.appendChild(header);
@@ -243,6 +259,11 @@
 
       if (tab === 'compose') {
         renderComposeTab();
+        return;
+      }
+
+      if (tab === 'iso12') {
+        renderIso12Tab();
         return;
       }
 
@@ -677,10 +698,14 @@
         }
       }
       const kerSigma = [];
+      const kerTau = [];
       const kerComp = [];
       for (let x = 0; x < G1.order; x++) {
         if (sigma[x] === G2.identityIdx) kerSigma.push(G1.labels[x]);
         if (compMap[x] === G3.identityIdx) kerComp.push(G1.labels[x]);
+      }
+      for (let y = 0; y < G2.order; y++) {
+        if (tau[y] === G3.identityIdx) kerTau.push(G2.labels[y]);
       }
 
       const bar = htmlEl('div', { className: 'controls-bar' }, [
@@ -808,10 +833,253 @@
             + ` = ${G3.labels[tauSigA]} ${G3.opSymbol} ${G3.labels[tauSigB]} = (\\tau\\circ\\sigma)(${G1.labels[compPickA]}) ${G3.opSymbol} (\\tau\\circ\\sigma)(${G1.labels[compPickB]})`
           ),
         }),
-        htmlEl('span', { style: { fontSize: '12px' } }, `${cp.kindDesc} 核嵌套：ker σ = {${kerSigma.join(', ')}} ⊆ ker(τ∘σ) = {${kerComp.join(', ')}}。`),
+        htmlEl('span', { style: { fontSize: '12px' } },
+          `${cp.kindDesc} 原像公式（习题 p.22–23）：ker(τ∘σ) = σ⁻¹(τ⁻¹(1'')) = σ⁻¹({${kerTau.join(', ')}}) = {${kerComp.join(', ')}}，且 ker σ = {${kerSigma.join(', ')}} ⊆ ker(τ∘σ)。`),
       ]));
       panel.appendChild(body);
       container.appendChild(panel);
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab 5: First & Second Isomorphism Theorems (习题 p.24-27)
+    // -------------------------------------------------------------------------
+    function buildSubgroupObj(G, elems, name) {
+      const idxMap = new Map(elems.map((e, i) => [e, i]));
+      return M.buildGroupFromTable({
+        id: name,
+        name,
+        opSymbol: G.opSymbol,
+        isAdditive: G.isAdditive,
+        labels: elems.map((e) => G.labels[e]),
+        identityIdx: idxMap.get(G.identityIdx),
+        mul: (a, b) => idxMap.get(G.mul(elems[a], elems[b])),
+      });
+    }
+
+    function renderIso12Tab() {
+      const bar = htmlEl('div', { className: 'controls-bar' }, [
+        htmlEl('div', { className: 'ctrl-group' }, [
+          htmlEl('label', {}, '选择定理：'),
+          htmlEl('button', {
+            className: `btn btn-sm ${isoMode === 'thm1' ? 'active' : ''}`,
+            onClick: () => { isoMode = 'thm1'; renderAll(); },
+          }, '第一同构定理 (G/N)/(H/N) ≅ G/H (p.24–26)'),
+          htmlEl('button', {
+            className: `btn btn-sm ${isoMode === 'thm2' ? 'active' : ''}`,
+            onClick: () => { isoMode = 'thm2'; renderAll(); },
+          }, '第二同构定理 HN/N ≅ H/(H∩N) 菱形图 (p.27)'),
+        ]),
+      ]);
+
+      if (isoMode === 'thm1') {
+        const Z12 = M.createZnAddGroup(12);
+        const D4 = M.createD4Group();
+        const CASES_1 = {
+          z12_nh: {
+            title: 'Z₁₂：N = 4Z₁₂ ⊆ H = 2Z₁₂',
+            G: Z12,
+            N: [0, 4, 8],
+            H: [0, 2, 4, 6, 8, 10],
+          },
+          d4_nh1: {
+            title: 'D₄：中心 N = {1, r²} ⊆ 旋转 H = ⟨r⟩',
+            G: D4,
+            N: [0, 2],
+            H: [0, 1, 2, 3],
+          },
+          d4_nh2: {
+            title: 'D₄：中心 N = {1, r²} ⊆ 反射子群 H = {1, r², s, sr²}',
+            G: D4,
+            N: [0, 2],
+            H: [0, 2, 4, 6],
+          },
+        };
+        const cfg = CASES_1[thm1Key] || CASES_1.z12_nh;
+        bar.appendChild(htmlEl('div', { className: 'ctrl-group' }, [
+          htmlEl('label', {}, '经典实例：'),
+          ...Object.entries(CASES_1).map(([k, v]) => htmlEl('button', {
+            className: `btn btn-sm ${thm1Key === k ? 'active' : ''}`,
+            onClick: () => { thm1Key = k; renderAll(); },
+          }, v.title)),
+        ]));
+        container.appendChild(bar);
+
+        const { G, N, H } = cfg;
+        const qGN = M.buildQuotientGroup(G, N);
+        const qGH = M.buildQuotientGroup(G, H);
+        const hInQGN = Array.from(new Set(H.map((e) => qGN.elemToCoset[e]))).sort((a, b) => a - b);
+        const qTower = M.buildQuotientGroup(qGN.quotient, hInQGN);
+
+        const banner = htmlEl('div', { className: 'formula-banner info' }, [
+          htmlEl('div', {
+            innerHTML: renderTex(
+              `N \\triangleleft G,\\ H \\triangleleft G,\\ N \\subseteq H \\implies H/N \\triangleleft G/N\\ \\text{且}\\ \\frac{G}{H} \\cong \\frac{G'}{H'} \\cong \\frac{G/N}{H/N}`
+            ),
+          }),
+          htmlEl('span', { style: { fontSize: '12px' } },
+            `课程命名对比：习题课 p.24–26 称 G/H ≅ G'/H' 为“第一同构定理”，与 6.4 正课“第三同态定理”G/N ≅ G' 互补。当前 |G/N|=${qGN.quotient.order}，|H/N|=${hInQGN.length}，商群阶 ${qTower.quotient.order} = |G/H|=${qGH.quotient.order}。`),
+        ]);
+        container.appendChild(banner);
+
+        const panel = htmlEl('div', { className: 'panel', style: { marginTop: '12px' } });
+        panel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+          htmlEl('span', { className: 'panel-title' }, '两级坍缩对照表：先按 N 压缩成 G/N，再按 H/N 压缩成 (G/N)/(H/N) ≅ G/H'),
+          htmlEl('span', { className: 'chip ok' }, `${qTower.wellDefined ? '✓ 商群双层塌缩良定义' : '✗'}`),
+        ]));
+        const wrap = htmlEl('div', { className: 'alg-table-wrap' });
+        const tbl = htmlEl('table', { className: 'alg-table' });
+        tbl.appendChild(htmlEl('thead', {}, [
+          htmlEl('tr', {}, [
+            htmlEl('th', {}, '原群元素 g ∈ G'),
+            htmlEl('th', {}, '所在阶层'),
+            htmlEl('th', {}, '第一层像 gN ∈ G/N'),
+            htmlEl('th', {}, '第二层商 (gN)(H/N) ∈ (G/N)/(H/N)'),
+            htmlEl('th', {}, '直接商群 gH ∈ G/H'),
+          ]),
+        ]));
+        const tb = htmlEl('tbody');
+        for (let g = 0; g < G.order; g++) {
+          const inN = N.includes(g);
+          const inH = H.includes(g);
+          const cN = qGN.elemToCoset[g];
+          const cTower = qTower.elemToCoset[cN];
+          const cH = qGH.elemToCoset[g];
+          tb.appendChild(htmlEl('tr', {}, [
+            htmlEl('td', { className: inN ? 'hl-ok' : inH ? 'hl-blue' : '' }, G.labels[g]),
+            htmlEl('td', {}, inN ? 'g ∈ N' : inH ? 'g ∈ H \\ N' : 'g ∉ H'),
+            htmlEl('td', {}, qGN.cosets[cN].notation),
+            htmlEl('td', { className: 'hl-amber' }, `#${cTower + 1}: ${qTower.cosets[cTower].notation}`),
+            htmlEl('td', { className: 'hl-ok' }, `#${cH + 1}: ${qGH.cosets[cH].notation}`),
+          ]));
+        }
+        tbl.appendChild(tb);
+        wrap.appendChild(tbl);
+        panel.appendChild(htmlEl('div', { className: 'panel-body' }, [wrap]));
+        container.appendChild(panel);
+        return;
+      }
+
+      // Mode 'thm2': Second Isomorphism Theorem HN/N ≅ H/(H ∩ N)
+      const D4 = M.createD4Group();
+      const S3 = M.createSnGroup(3);
+      const CASES_2 = {
+        d4_nsr: {
+          title: 'D₄：N = {1, r², s, sr²} ◅ D₄, H = ⟨r⟩（非平凡交集 H∩N={1,r²}）',
+          G: D4,
+          N: [0, 2, 4, 6],
+          H: [0, 1, 2, 3],
+        },
+        d4_ns: {
+          title: 'D₄：N = ⟨r⟩ ◅ D₄, H = {1, s}',
+          G: D4,
+          N: [0, 1, 2, 3],
+          H: [0, 4],
+        },
+        s3_a3: {
+          title: 'S₃：N = A₃ ◅ S₃, H = {1, (1 2)}',
+          G: S3,
+          N: M.enumerateSubgroups(S3).subgroups.find((s) => s.order === 3).elements,
+          H: [0, S3.labels.indexOf('(1 2)')],
+        },
+      };
+      const c2 = CASES_2[thm2Key] || CASES_2.d4_nsr;
+      bar.appendChild(htmlEl('div', { className: 'ctrl-group' }, [
+        htmlEl('label', {}, '经典实例：'),
+        ...Object.entries(CASES_2).map(([k, v]) => htmlEl('button', {
+          className: `btn btn-sm ${thm2Key === k ? 'active' : ''}`,
+          onClick: () => { thm2Key = k; renderAll(); },
+        }, v.title)),
+      ]));
+      container.appendChild(bar);
+
+      const { G, N, H } = c2;
+      const prod = M.subgroupProduct(G, H, N);
+      const HN_grp = buildSubgroupObj(G, prod.HK, 'HN');
+      const N_in_HN = N.map((e) => prod.HK.indexOf(e));
+      const qHNN = M.buildQuotientGroup(HN_grp, N_in_HN);
+      const H_grp = buildSubgroupObj(G, H, 'H');
+      const HcapN_in_H = prod.intersection.map((e) => H.indexOf(e));
+      const qHI = M.buildQuotientGroup(H_grp, HcapN_in_H);
+
+      container.appendChild(htmlEl('div', { className: 'formula-banner info' }, [
+        htmlEl('div', {
+          innerHTML: renderTex(
+            `\\frac{HN}{N} \\cong \\frac{H}{H \\cap N} \\quad\\text{｜}\\quad \\frac{|HN|}{|N|} = \\frac{${prod.HK.length}}{${N.length}} = ${qHNN.quotient.order} = \\frac{${H.length}}{${prod.intersection.length}} = \\frac{|H|}{|H\\cap N|}`
+          ),
+        }),
+        htmlEl('span', { style: { fontSize: '12px' } },
+          `令自然映射 φ(h) = hN，核心 ker φ = {h ∈ H | h ∈ N} = H ∩ N（正规于 H），故同构一一对应把每个 h(H∩N) 送往 hN。`),
+      ]));
+
+      const split = htmlEl('div', { className: 'split-wide', style: { marginTop: '12px' } });
+      container.appendChild(split);
+
+      // Left: Diamond Isomorphism Lattice SVG
+      const dPanel = htmlEl('div', { className: 'panel' });
+      dPanel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+        htmlEl('span', { className: 'panel-title' }, '第二同构定理菱形图（对边商群同构）'),
+      ]));
+      const dBox = htmlEl('div', { className: 'canvas-box' });
+      const dSvg = createSvg(440, 290);
+      dBox.appendChild(dSvg);
+      const pts = {
+        HN: { x: 220, y: 42, lbl: `HN (${prod.HK.length}元)` },
+        H: { x: 76, y: 145, lbl: `H (${H.length}元)` },
+        N: { x: 364, y: 145, lbl: `N (${N.length}元)` },
+        I: { x: 220, y: 248, lbl: `H∩N (${prod.intersection.length}元)` },
+      };
+      // Normal inclusions in teal/blue, matching quotient edges highlighted
+      dSvg.appendChild(el('line', { x1: pts.H.x, y1: pts.H.y, x2: pts.HN.x, y2: pts.HN.y, stroke: 'var(--border-strong)', 'stroke-width': 2 }));
+      dSvg.appendChild(el('line', { x1: pts.N.x, y1: pts.N.y, x2: pts.I.x, y2: pts.I.y, stroke: 'var(--border-strong)', 'stroke-width': 2 }));
+      dSvg.appendChild(el('line', { x1: pts.H.x, y1: pts.H.y, x2: pts.I.x, y2: pts.I.y, stroke: 'var(--accent-rose)', 'stroke-width': 4 }));
+      dSvg.appendChild(el('line', { x1: pts.HN.x, y1: pts.HN.y, x2: pts.N.x, y2: pts.N.y, stroke: 'var(--accent-rose)', 'stroke-width': 4 }));
+      dSvg.appendChild(el('text', { x: 88, y: 214, fill: 'var(--accent-rose)', 'font-size': 12, 'font-weight': 800 }, `指数 ${qHI.quotient.order}`));
+      dSvg.appendChild(el('text', { x: 304, y: 88, fill: 'var(--accent-rose)', 'font-size': 12, 'font-weight': 800 }, `指数 ${qHNN.quotient.order}`));
+      dSvg.appendChild(el('text', { x: 220, y: 149, 'text-anchor': 'middle', fill: 'var(--accent-blue)', 'font-size': 12, 'font-weight': 800 }, 'H/(H∩N) ≅ HN/N'));
+
+      Object.entries(pts).forEach(([k, pt]) => {
+        const isNorm = k === 'N' || k === 'I';
+        dSvg.appendChild(el('rect', {
+          x: pt.x - 54, y: pt.y - 18, width: 108, height: 36, rx: 10,
+          fill: 'var(--svg-node-fill)', stroke: isNorm ? 'var(--accent-teal)' : 'var(--accent-blue)', 'stroke-width': 2.2,
+        }));
+        dSvg.appendChild(el('text', {
+          x: pt.x, y: pt.y + 5, 'text-anchor': 'middle', fill: 'var(--text-primary)', 'font-size': 12, 'font-weight': 800,
+        }, pt.lbl));
+      });
+      dPanel.appendChild(htmlEl('div', { className: 'panel-body' }, [dBox]));
+      split.appendChild(dPanel);
+
+      // Right: Explicit coset bijection table
+      const cPanel = htmlEl('div', { className: 'panel' });
+      cPanel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+        htmlEl('span', { className: 'panel-title' }, '陪集同构双射 h(H∩N) ↔ hN'),
+        htmlEl('span', { className: 'chip ok' }, `双射元数 = ${qHI.cosets.length}`),
+      ]));
+      const tblWrap = htmlEl('div', { className: 'alg-table-wrap' });
+      const tbl = htmlEl('table', { className: 'alg-table' });
+      tbl.appendChild(htmlEl('thead', {}, [
+        htmlEl('tr', {}, [
+          htmlEl('th', {}, '代表元 h ∈ H'),
+          htmlEl('th', {}, '左侧商群陪集 h(H∩N)'),
+          htmlEl('th', {}, '右侧商群陪集 hN'),
+        ]),
+      ]));
+      const tb = htmlEl('tbody');
+      qHI.cosets.forEach((cosH) => {
+        const repInG = H[cosH.rep];
+        const repInHN = prod.HK.indexOf(repInG);
+        const hnnIdx = qHNN.elemToCoset[repInHN];
+        tb.appendChild(htmlEl('tr', {}, [
+          htmlEl('td', { className: 'hl-blue' }, G.labels[repInG]),
+          htmlEl('td', { className: 'hl-ok' }, `{ ${cosH.elements.map((idx) => G.labels[H[idx]]).join(', ')} }`),
+          htmlEl('td', { className: 'hl-amber' }, `{ ${qHNN.cosets[hnnIdx].elements.map((idx) => G.labels[prod.HK[idx]]).join(', ')} }`),
+        ]));
+      });
+      tbl.appendChild(tb);
+      tblWrap.appendChild(tbl);
+      cPanel.appendChild(htmlEl('div', { className: 'panel-body' }, [tblWrap]));
+      split.appendChild(cPanel);
     }
 
     renderAll();

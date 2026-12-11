@@ -154,6 +154,128 @@
     'var(--pal-7)',
   ];
 
+  function renderHasseDiagram(L, opts = {}) {
+    const width = opts.width || 400;
+    const height = opts.height || 300;
+    const padX = opts.padX !== undefined ? opts.padX : 46;
+    const padY = opts.padY !== undefined ? opts.padY : 36;
+    const svg = createSvg(width, height);
+    const coords = new Array(L.n);
+
+    if (L.coords && L.coords.length === L.n) {
+      for (let i = 0; i < L.n; i++) {
+        coords[i] = {
+          x: padX + L.coords[i].x * (width - 2 * padX),
+          y: padY + L.coords[i].y * (height - 2 * padY),
+        };
+      }
+    } else {
+      const maxR = Math.max(1, L.maxRank || 1);
+      (L.layers || [Array.from({ length: L.n }, (_, i) => i)]).forEach((layer, rank) => {
+        const y = (L.maxRank || 0) === 0
+          ? height / 2
+          : (height - padY) - (rank * (height - 2 * padY)) / maxR;
+        layer.forEach((elemIdx, pos) => {
+          const x = layer.length === 1
+            ? width / 2
+            : padX + (pos * (width - 2 * padX)) / (layer.length - 1);
+          coords[elemIdx] = { x, y };
+        });
+      });
+    }
+
+    const hlMap = opts.highlightNodes instanceof Map ? opts.highlightNodes : null;
+    const hlSet = opts.highlightNodes instanceof Set ? opts.highlightNodes : null;
+    const selSet = new Set(opts.selectedNodes || []);
+    const hlEdgeFn = typeof opts.highlightEdges === 'function' ? opts.highlightEdges : null;
+    const hlEdgeSet = Array.isArray(opts.highlightEdges)
+      ? new Set(opts.highlightEdges.map(([a, b]) => `${Math.min(a, b)}:${Math.max(a, b)}`))
+      : null;
+
+    // Cover edges
+    for (const [lo, hi] of L.edges) {
+      const p1 = coords[lo];
+      const p2 = coords[hi];
+      let edgeStroke = 'var(--border-strong)';
+      let edgeWidth = 1.8;
+      let edgeOpacity = opts.dimOtherNodes ? 0.35 : 0.9;
+      if (hlEdgeFn) {
+        const custom = hlEdgeFn(lo, hi);
+        if (custom) {
+          edgeStroke = custom;
+          edgeWidth = 3.2;
+          edgeOpacity = 1;
+        }
+      } else if (hlEdgeSet && hlEdgeSet.has(`${Math.min(lo, hi)}:${Math.max(lo, hi)}`)) {
+        edgeStroke = opts.edgeColor || 'var(--accent-blue)';
+        edgeWidth = 3.2;
+        edgeOpacity = 1;
+      }
+      svg.appendChild(el('line', {
+        x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+        stroke: edgeStroke, 'stroke-width': edgeWidth, 'stroke-opacity': edgeOpacity,
+      }));
+    }
+
+    // Nodes
+    for (let i = 0; i < L.n; i++) {
+      const pt = coords[i];
+      const lbl = L.labels[i];
+      const mapStyle = hlMap ? hlMap.get(i) : null;
+      const inHl = hlMap ? !!mapStyle : (hlSet ? hlSet.has(i) : false);
+      const isSel = selSet.has(i);
+      const dimmed = opts.dimOtherNodes && !inHl && !isSel;
+
+      const fill = (mapStyle && mapStyle.fill) || (inHl ? 'var(--accent-blue)' : 'var(--svg-node-fill)');
+      const stroke = isSel
+        ? 'var(--accent-amber)'
+        : ((mapStyle && mapStyle.stroke) || (inHl ? 'var(--accent-blue)' : 'var(--border-strong)'));
+      const textFill = (mapStyle && mapStyle.textColor) || (inHl ? '#FFFFFF' : 'var(--text-primary)');
+
+      const g = el('g', {
+        className: opts.onNodeClick ? 'svg-clickable' : '',
+        style: dimmed ? 'opacity:0.35;' : '',
+      });
+      const r = opts.nodeRadius || 18;
+      const needPill = lbl.length >= 4;
+      if (needPill) {
+        const w = Math.max(46, Math.min(84, lbl.length * 9 + 14));
+        g.appendChild(el('rect', {
+          x: pt.x - w / 2, y: pt.y - 14, width: w, height: 28, rx: 14,
+          fill, stroke, 'stroke-width': isSel ? 3 : (inHl ? 2.4 : 1.8),
+        }));
+      } else {
+        g.appendChild(el('circle', {
+          cx: pt.x, cy: pt.y, r,
+          fill, stroke, 'stroke-width': isSel ? 3 : (inHl ? 2.4 : 1.8),
+        }));
+      }
+      g.appendChild(el('text', {
+        x: pt.x, y: pt.y + 4, 'text-anchor': 'middle',
+        fill: textFill, 'font-size': lbl.length > 6 ? 10 : 12, 'font-weight': 700,
+      }, lbl));
+
+      if (opts.getSublabel) {
+        const sub = opts.getSublabel(i);
+        if (sub) {
+          g.appendChild(el('text', {
+            x: pt.x, y: pt.y + (needPill ? 25 : r + 13), 'text-anchor': 'middle',
+            fill: 'var(--text-muted)', 'font-size': 10, 'font-weight': 600,
+          }, sub));
+        }
+      }
+
+      if (opts.onNodeClick) {
+        g.addEventListener('click', () => opts.onNodeClick(i));
+      }
+      if (opts.getTooltip) {
+        bindTooltip(g, () => opts.getTooltip(i));
+      }
+      svg.appendChild(g);
+    }
+    return { svg, coords };
+  }
+
   DM2.Svg = {
     el,
     createSvg,
@@ -161,6 +283,7 @@
     htmlEl,
     animateTween,
     bindTooltip,
+    renderHasseDiagram,
     PALETTE,
   };
 })(window);

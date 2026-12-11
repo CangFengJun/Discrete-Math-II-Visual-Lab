@@ -201,12 +201,14 @@
   ];
 
   function render(container, ctx) {
-    let tab = 'unified'; // 'unified' | 'ringvenn'
+    let tab = 'unified'; // 'unified' | 'ringvenn' | 'latticevenn'
     let finiteCollapse = false;
     let activeKey = 'field';
+    let latVennFocus = 'boolean';
 
     function applyPreset(p) {
       if (p === 'ring-venn') tab = 'ringvenn';
+      else if (p === 'lattice-venn') tab = 'latticevenn';
       else tab = 'unified';
       renderAll();
     }
@@ -218,10 +220,10 @@
       const header = htmlEl('div', { className: 'lab-header' }, [
         htmlEl('div', { className: 'lab-title-wrap' }, [
           htmlEl('h1', {}, [
-            '第六章全景总览：群、环、域数形谱系',
-            htmlEl('span', { className: 'lab-badge' }, '6.1 → 6.8 大一统地图'),
+            '全景总览：群·环·域与格·布尔代数数形谱系',
+            htmlEl('span', { className: 'lab-badge' }, '6.1–6.8 & 7.2–7.5 大一统地图'),
           ]),
-          htmlEl('p', { className: 'lab-desc' }, '在「单/双运算统一谱系」与「环论三圆精确 Venn（消去/单位元/交换）」之间一键切换，点击任意交叠区或反例探针查看公理诊断。'),
+          htmlEl('p', { className: 'lab-desc' }, '一站贯通第六章「单/双运算统一谱系 + 环论三圆 Venn」与第七章「偏序集 → 格 → 模/分配/有余 → 布尔代数 Stone 谱系」。'),
         ]),
         htmlEl('div', { className: 'lab-tabs' }, [
           htmlEl('button', {
@@ -232,6 +234,10 @@
             className: `lab-tab ${tab === 'ringvenn' ? 'active' : ''}`,
             onClick: () => { tab = 'ringvenn'; renderAll(); },
           }, '环论三圆拓扑 Venn（消去/单位元/交换）'),
+          htmlEl('button', {
+            className: `lab-tab ${tab === 'latticevenn' ? 'active' : ''}`,
+            onClick: () => { tab = 'latticevenn'; renderAll(); },
+          }, '第七章：格与布尔代数谱系 Venn'),
         ]),
       ]);
       container.appendChild(header);
@@ -240,6 +246,11 @@
         const host = htmlEl('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } });
         container.appendChild(host);
         DM2.RingVenn.mount(host, ctx);
+        return;
+      }
+
+      if (tab === 'latticevenn') {
+        renderLatticeVennTab();
         return;
       }
 
@@ -497,6 +508,141 @@
       renderDetail();
     }
 
+    function renderLatticeVennTab() {
+      const NODES = [
+        {
+          key: 'poset',
+          title: '偏序集 (S, ≤)',
+          badge: '7.2 · 自反 / 反对称 / 传递',
+          desc: '具备偏序关系的集合；例 (S, ⇐) 命题逆蕴涵、整除关系 (I₊, D)。若缺部分元素对的上/下确界则非格。',
+          lab: 'ch71', preset: 'lat-prop-arrow',
+        },
+        {
+          key: 'lattice',
+          title: '格 (L, ×, ⊕)',
+          badge: '7.2–7.3 · 每对元有 glb/lub',
+          desc: '半序定义与代数定义（交换、结合、吸收）完全等价；满足保序性、分配不等式与对偶原理（p.22–28）。',
+          lab: 'ch71', preset: 'lat-dual',
+        },
+        {
+          key: 'modular',
+          title: '模格（无 N₅ 嵌入）',
+          badge: '7.4 · a≤c ⇒ a⊕(b×c)=(a⊕b)×c',
+          desc: '当且仅当不含五角格 N₅（p.47 L₄）代数子格；允许含钻石格 M₃。',
+          lab: 'ch72', preset: 'bool-n5-m3',
+        },
+        {
+          key: 'distributive',
+          title: '分配格（无 N₅, M₃）',
+          badge: '7.4 · 消去律 & 至多一补',
+          desc: '当且仅当既不含 N₅ 也不含 M₃（p.47 L₃）；例 (S₁₂, D) 与全序链（引理 4），但可能缺补元（如 p.41 带尾钻石）。',
+          lab: 'ch72', preset: 'bool-hierarchy',
+        },
+        {
+          key: 'complemented',
+          title: '有界有余格 (含 0,1 且有补)',
+          badge: '7.4 · p.39–42',
+          desc: '每个元素均存在补元（如 N₅ 中 c 有两个补 a, b）；但缺分配律时补元未必唯一。',
+          lab: 'ch72', preset: 'bool-complements',
+        },
+        {
+          key: 'boolean',
+          title: '布尔代数 (B, ·, +, ¯, 0, 1)',
+          badge: '7.5 · 有界 + 有余 + 分配',
+          desc: '三圆交汇核心！有限布尔代数必有 2^n 元且由唯一极小元素基底张成，同构于 B_n 与幂集 ρ(S)（Stone 定理 7.5.8）。',
+          lab: 'ch72', preset: 'bool-stone-s30',
+        },
+      ];
+
+      const grid = htmlEl('div', { className: 'split-wide' });
+      container.appendChild(grid);
+
+      const leftPanel = htmlEl('div', { className: 'panel' });
+      leftPanel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+        htmlEl('span', { className: 'panel-title' }, '第七章：偏序集 → 格 → 模/分配 ∩ 有界有余 → 布尔代数谱系图（点击高亮查看反例探针）'),
+      ]));
+      const svg = createSvg(580, 320);
+
+      // Poset outer frame
+      svg.appendChild(el('rect', { x: 16, y: 14, width: 548, height: 292, rx: 16, fill: 'var(--bg-subtle)', stroke: 'var(--border-strong)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 30, y: 36, fill: 'var(--text-primary)', 'font-size': 13, 'font-weight': 800 }, '偏序集 (S, ≤)'));
+
+      // Lattice ellipse
+      svg.appendChild(el('rect', { x: 32, y: 48, width: 516, height: 244, rx: 16, fill: 'var(--accent-blue)', 'fill-opacity': 0.06, stroke: 'var(--accent-blue)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 46, y: 70, fill: 'var(--accent-blue)', 'font-size': 12.5, 'font-weight': 800 }, '格 Lattice (每对元素有 × 和 ⊕)'));
+
+      // Left circle: Modular -> Distributive
+      svg.appendChild(el('ellipse', { cx: 235, cy: 178, rx: 178, ry: 98, fill: 'var(--accent-teal)', 'fill-opacity': 0.11, stroke: 'var(--accent-teal)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 96, y: 108, fill: 'var(--accent-teal)', 'font-size': 12, 'font-weight': 800 }, '模格 (无 N₅)'));
+      svg.appendChild(el('ellipse', { cx: 255, cy: 184, rx: 132, ry: 72, fill: 'var(--accent-green)', 'fill-opacity': 0.12, stroke: 'var(--accent-green)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 158, y: 136, fill: 'var(--accent-green)', 'font-size': 12, 'font-weight': 800 }, '分配格 (无 N₅, M₃)'));
+
+      // Right circle: Bounded -> Complemented
+      svg.appendChild(el('ellipse', { cx: 365, cy: 184, rx: 156, ry: 88, fill: 'var(--accent-amber)', 'fill-opacity': 0.1, stroke: 'var(--accent-amber)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 400, y: 120, fill: 'var(--accent-amber)', 'font-size': 12, 'font-weight': 800 }, '有界格 ⊃ 有余格'));
+
+      // Intersection Core: Boolean Algebra
+      svg.appendChild(el('rect', { x: 252, y: 156, width: 124, height: 64, rx: 14, fill: 'var(--accent-purple)', 'fill-opacity': 0.25, stroke: 'var(--accent-purple)', 'stroke-width': 2.6 }));
+      svg.appendChild(el('text', { x: 314, y: 182, 'text-anchor': 'middle', fill: 'var(--text-primary)', 'font-size': 13, 'font-weight': 800 }, '布尔代数'));
+      svg.appendChild(el('text', { x: 314, y: 202, 'text-anchor': 'middle', fill: 'var(--accent-purple)', 'font-size': 11, 'font-weight': 700 }, '有限 ≅ B_n ≅ ρ(S)'));
+
+      // Counterexample pins
+      const pins = [
+        { x: 96, y: 215, txt: 'N₅ (有余非模)', col: 'var(--accent-rose)', key: 'complemented' },
+        { x: 112, y: 175, txt: 'M₃ (模非分配)', col: 'var(--accent-amber)', key: 'modular' },
+        { x: 196, y: 230, txt: 'S₁₂/链 (分配缺补)', col: 'var(--accent-teal)', key: 'distributive' },
+        { x: 454, y: 222, txt: 'p.41带尾钻石 (缺补)', col: 'var(--accent-rose)', key: 'complemented' },
+        { x: 492, y: 74, txt: '非格偏序集', col: 'var(--text-muted)', key: 'poset' },
+      ];
+      pins.forEach((pin) => {
+        const g = el('g', { className: 'svg-clickable' });
+        g.appendChild(el('circle', { cx: pin.x, cy: pin.y, r: 6, fill: pin.col }));
+        g.appendChild(el('text', { x: pin.x + 10, y: pin.y + 4, fill: 'var(--text-primary)', 'font-size': 11, 'font-weight': 700 }, pin.txt));
+        g.addEventListener('click', () => { latVennFocus = pin.key; renderAll(); });
+        svg.appendChild(g);
+      });
+
+      leftPanel.appendChild(htmlEl('div', { className: 'panel-body' }, [htmlEl('div', { className: 'canvas-box' }, [svg])]));
+      grid.appendChild(leftPanel);
+
+      // Right Detail & Direct Jump Cards
+      const rightPanel = htmlEl('div', { className: 'panel' });
+      rightPanel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+        htmlEl('span', { className: 'panel-title' }, '谱系层次详情与实验室直达'),
+      ]));
+      const rBody = htmlEl('div', { className: 'panel-body', style: { display: 'flex', flexDirection: 'column', gap: '8px' } });
+      NODES.forEach((nd) => {
+        const isSel = nd.key === latVennFocus;
+        rBody.appendChild(htmlEl('div', {
+          className: `formula-banner ${isSel ? 'info' : ''}`,
+          style: { cursor: 'pointer', padding: '8px 10px' },
+          onClick: () => { latVennFocus = nd.key; renderAll(); },
+        }, [
+          htmlEl('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } }, [
+            htmlEl('strong', {}, `${nd.title} · ${nd.badge}`),
+            htmlEl('button', {
+              className: 'btn btn-sm btn-primary',
+              onClick: (ev) => {
+                ev.stopPropagation();
+                ctx.navigate(nd.lab, nd.preset);
+              },
+            }, '打开实验 →'),
+          ]),
+          htmlEl('span', { style: { fontSize: '12px' } }, nd.desc),
+        ]));
+      });
+      rightPanel.appendChild(rBody);
+      grid.appendChild(rightPanel);
+
+      const flowPanel = htmlEl('div', { className: 'panel', style: { marginTop: '14px' } }, [
+        htmlEl('div', { className: 'panel-head' }, [
+          htmlEl('span', { className: 'panel-title' }, '两章贯穿演进主线（点击任意模块跳转对应实验室）'),
+        ]),
+        htmlEl('div', { className: 'panel-body' }, [renderUnificationFlow(ctx)]),
+      ]);
+      container.appendChild(flowPanel);
+    }
+
     renderAll();
     return { applyPreset };
   }
@@ -509,6 +655,8 @@
       { lab: 'ch66', title: '6.6 特征与素域', formula: 'I / pI \\cong R_p', desc: '数轴卷绕出 p 元素域' },
       { lab: 'ch67', title: '6.7 多项式与质式', formula: 'R_p[x],\\ \\Phi_n(x)', desc: '降幂整除、单位圆分圆分解' },
       { lab: 'ch68', title: '6.8 有限域构造', formula: '\\frac{R_p[x]}{\\psi(x)R_p[x]} \\cong GF(p^n)', desc: 'n 维向量空间 + (q-1) 循环圆环' },
+      { lab: 'ch71', title: '7.2–7.3 格与同态', formula: '(L, \\le) \\leftrightarrow (L, \\times, \\oplus)', desc: '对偶翻转、子格反例、分配/模不等式' },
+      { lab: 'ch72', title: '7.4–7.5 特殊格与布尔代数', formula: 'B_n \\cong \\rho(S)', desc: 'N₅/M₃ 禁子格、Huntington 与 Stone 定理' },
     ];
     const row = htmlEl('div', {
       style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' },

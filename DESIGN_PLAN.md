@@ -6,7 +6,7 @@
 
 ## 一、项目目标与核心设计哲学
 
-将 [《离散数学II》核心概念定理性质汇编](../md/00-目录.md) 第六章（`6.1 代数系统` 至 `6.8 有限域`，共 **267 张知识卡片（含 38 张例题结论与 7 张补充结论）、23 处手写补充、8 处易错结论**）中的高度抽象代数概念，全部转化为**可交互、可操作、可实时演算的几何直觉与数形结合模型**。
+将 [《离散数学II》核心概念定理性质汇编](../md/00-目录.md) 第六章（`6.1 代数系统` 至 `6.8 有限域`）及第七章（`7.2–7.3 格的定义与性质`、`7.4–7.5 特殊格与布尔代数`），结合习题课补充（共 **322 张知识卡片、55 张例题结论、7 张补充结论、30 处手写补充、10 处易错结论**），全部转化为**可交互、可操作、可实时演算的几何直觉与数形结合模型**。
 
 ### 核心准则（严格对齐课程 PPT 绝对准则）
 1. **术语与符号不可篡改**：
@@ -33,16 +33,16 @@
 E:\Math\
 ├── scripts\
 │   ├── render_discrete_pdf.py        # 现有 PDF 构建器（复用其 Markdown/KaTeX 解析函数）
-│   ├── build_visual_lab_data.py      # [数据同步器] 解析 md/00-08 -> knowledge-data.js + 同步 vendor/katex
-│   └── test_visual_lab_math.mjs      # [内核单测] 纯代数内核穷举测试（Node.js）
+│   ├── build_visual_lab_data.py      # [数据同步器] 解析 md/00-10 -> knowledge-data.js + 同步 vendor/katex
+│   └── test_visual_lab_math.mjs      # [内核单测] 纯代数与格论内核穷举测试（Node.js）
 └── 《离散数学II》核心概念定理性质汇编\
     ├── AGENTS.md                     # 局部编写与构建规范（含 visual-lab 说明）
-    ├── md\00-目录.md ... 08-6.8-有限域.md
+    ├── md\00-目录.md ... 10-7.4-7.5-特殊格与布尔代数.md
     └── visual-lab\
         ├── DESIGN_PLAN.md            # 本长期设计蓝图
         ├── index.html                # 三栏工作台主入口
         ├── vendor\katex\             # 离线 KaTeX CSS/JS/Fonts
-        ├── data\knowledge-data.js    # window.DM2_KNOWLEDGE（267 卡片 + 38 例题 + 7 补充 + 23 手写 + 8 易错 + 术语表 + 预设映射）
+        ├── data\knowledge-data.js    # window.DM2_KNOWLEDGE（322 卡片 + 55 例题 + 7 补充 + 30 手写 + 10 易错 + 术语表 + 预设映射）
         ├── css\
         │   ├── theme.css             # 双主题 CSS 变量与 7 色卡片/Callout 样式
         │   └── app.css               # 工作台三栏布局、SVG 舞台、控件、抽屉与弹窗样式
@@ -50,19 +50,21 @@ E:\Math\
             ├── core\
             │   ├── math-engine.js    # window.DM2.Math 纯代数计算引擎
             │   ├── katex-helper.js   # window.DM2.KaTeX 离线公式动态渲染与格式化
-            │   ├── svg-helper.js     # window.DM2.Svg SVG 图元构建、箭头/光晕、动画补间、Tooltip
+            │   ├── svg-helper.js     # window.DM2.Svg SVG 图元构建、Hasse 图、箭头/光晕、动画补间、Tooltip
             │   ├── ring-venn.js      # window.DM2.RingVenn 三圆环论精确 Venn（消去/单位元/交换/体/域+公理矩阵）
             │   └── hom-triangle.js   # window.DM2.HomTriangle 三圆同态基本定理可交互三角图（贯通 6.4 群·6.5 环·6.8 有限域）
             ├── labs\
-            │   ├── lab-overview.js       # 全景总览：代数谱系 Venn + 有限塌缩 + 跨界反例 + 构造主线
+            │   ├── lab-overview.js       # 全景总览：代数与格论 Venn + 有限塌缩 + 跨界反例 + 构造主线
             │   ├── lab-61-algebra.js     # 6.1 代数系统：Cayley 表热力图 + 6 大算律几何探针 + 集合 Venn
-            │   ├── lab-62-groups.js      # 6.2 群与置换：公理体检 + 编织复合 + 不相杂轮换环 + S_3 对称三角
-            │   ├── lab-63-subgroups.js   # 6.3 子群与陪集：时钟星形循环群 + Hasse 格 + 陪集切蛋糕 + Cauchy
-            │   ├── lab-64-homomorphism.js# 6.4 群同态与同构：纤维塌缩 + 三大同态定理 + HN 吸核子群对应格
+            │   ├── lab-62-groups.js      # 6.2 群与置换：公理体检 + 编织复合 + 共轭文字替换 + 不相杂轮换环 + S_3 对称三角
+            │   ├── lab-63-subgroups.js   # 6.3 子群与陪集：时钟星形循环群 + 陪集切蛋糕 (Z₁₂/V₄/S₃/D₄/S₄) + Cauchy + HK vs KH
+            │   ├── lab-64-homomorphism.js# 6.4 群同态与同构：纤维塌缩 + 三大同态 + 第一/二同构定理 + HN 吸核子群对应格
             │   ├── lab-65-rings.js       # 6.5 环与理想：零因子雷达 + 四元数三角 + 理想黑洞 + 极大理想塌缩
             │   ├── lab-66-characteristic.js # 6.6 域的特征与素域：数轴卷绕机 + 合数反证 + 杨辉三角消融
             │   ├── lab-67-polynomials.js # 6.7 多项式：带余/辗转相除 + 相等vs恒等 + 微商重根 + 四域分解 + 单位圆分圆仪
-            │   └── lab-68-finite-fields.js  # 6.8 有限域：构造流水线 + 立方体↔圆环 Morph 变形 + 子域整除 Venn
+            │   ├── lab-68-finite-fields.js  # 6.8 有限域：构造流水线 + 立方体↔圆环 Morph 变形 + 子域整除 Venn
+            │   ├── lab-71-lattices.js    # 7.2–7.3 格的定义与性质：半序↔代数格 + 对偶翻转 + p.21 子格 + 不等式 + 格同态
+            │   └── lab-72-boolean.js     # 7.4–7.5 特殊格与布尔代数：N₅/M₃ 禁子格 + 16 性质/Huntington + Stone 三重同构 + 布尔同态引理
             └── app.js                # 路由、双链卡片抽屉、全局搜索、Preset 调度与术语速查弹窗
 ```
 
@@ -72,8 +74,8 @@ E:\Math\
 
 1. **全量卡片保真解析**：
    - 导入 `render_discrete_pdf.py` 的 `split_markdown_sections`、`extract_math_and_protect`、`md_to_html`、`render_math_batch_node`、`restore_math_placeholders`、`classify_card_kind`；
-   - 解析 `md/01`–`md/08` 全部 `#### 【徽章】卡片标题`、`> **【手写补充】**`、`> **【易错结论】**`、`> **【注意】**`/`> **【说明】**` 以及 `md/00-目录.md` 的绝对准则术语对照表；
-   - 自动抽取独立的手写与易错及例题/补充索引统计（精确匹配 267 张卡片、38 张例题结论、7 张补充结论、23 处手写补充、8 处易错结论）。
+   - 解析 `md/01`–`md/10` 全部 `#### 【徽章】卡片标题`、`> **【手写补充】**`、`> **【易错结论】**`、`> **【注意】**`/`> **【说明】**` 以及 `md/00-目录.md` 的绝对准则术语对照表；
+   - 自动抽取独立的手写与易错及例题/补充索引统计（精确匹配 322 张卡片、55 张例题结论、7 张补充结论、30 处手写补充、10 处易错结论）。
 2. **KaTeX 离线零报错预渲染**：
    - 通过 Node 调用 `scripts/vendor/katex/katex.min.js`（`throwOnError: true`）预渲染所有卡片标题与正文的公式为静态 HTML，确保打开页面即秒级呈现且零公式语法错误。
 3. **双向联动 Preset 注册表**：
@@ -201,6 +203,6 @@ E:\Math\
 
 ## 六、验证与验收标准
 
-1. **构建验证**：运行 `python E:\Math\scripts\build_visual_lab_data.py`，必须精确解析出 8 卷、267 张卡片（38 张例题结论、7 张补充结论）、23 处手写补充、8 处易错结论，且全部 KaTeX 公式编译零异常。
-2. **内核单测**：运行 `node E:\Math\scripts\test_visual_lab_math.mjs`，覆盖置换复合与奇偶性、群与正规子群/商群、降幂多项式与分圆分解（`n=1..16`）、$GF(4)/GF(8)/GF(9)/GF(16)/GF(25)$ 全部域公理与子域整除律，100% 通过。
-3. **浏览器真实交互与视觉核查**：同时检查本地 HTTP 与 `file://` 打开体验，逐一验收全部 9 个实验室及双主题、搜索、抽屉双链触发与 SVG 排版，确保无控制台报错与画面遮挡。
+1. **构建验证**：运行 `python E:\Math\scripts\build_visual_lab_data.py`，必须精确解析出 10 卷、322 张卡片（55 张例题结论、7 张补充结论）、30 处手写补充、10 处易错结论，且全部 KaTeX 公式编译零异常。
+2. **内核单测**：运行 `node E:\Math\scripts\test_visual_lab_math.mjs` 与 `npm test`，覆盖置换复合/共轭、群与正规子群/乘积 $HK$/商群/同构定理、降幂多项式与分圆分解（`n=1..16`）、$GF(4..64)$ 域公理，以及第七章半序↔代数格、对偶、子格反例、$N_5/M_3$ 禁子格与 Stone 表示定理，100% 通过。
+3. **浏览器真实交互与视觉核查**：同时检查本地 HTTP 与 `file://` 打开体验，逐一验收全部 11 个模块（总览 + 10 实验室）及双主题、搜索、抽屉双链触发与 SVG 排版，确保无控制台报错与画面遮挡。

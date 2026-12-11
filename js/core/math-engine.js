@@ -279,6 +279,50 @@
     return cycles.map((c) => `(${c.join(' ')})`).join('');
   }
 
+  // Conjugate permutation sigma * tau * sigma^{-1} (习题 p.5-6)
+  // By right-to-left rule: b -> sigma^{-1}(b)=a -> tau(a) -> sigma(tau(a)),
+  // equivalent to replacing every letter x in disjoint cycles of tau with sigma(x).
+  function permConjugate(sigma, tau) {
+    const n = sigma.length;
+    const sigmaInv = permInverse(sigma);
+    const result = permCompose(sigma, permCompose(tau, sigmaInv));
+    const tauAllCycles = permToDisjointCycles(tau, true);
+    const tauNonTrivial = permToDisjointCycles(tau, false);
+    const replacedAllCycles = tauAllCycles.map((cyc) => cyc.map((a) => sigma[a - 1]));
+    const replacedNonTrivial = tauNonTrivial.map((cyc) => cyc.map((a) => sigma[a - 1]));
+    const fmt = (cycList) => (cycList.length === 0 ? '(1)' : cycList.map((c) => `(${c.join(' ')})`).join(''));
+    const cycleType = (p) => permToDisjointCycles(p, true).map((c) => c.length).sort((a, b) => b - a);
+    const steps = [];
+    for (let b = 1; b <= n; b++) {
+      const a = sigmaInv[b - 1];
+      const tauA = tau[a - 1];
+      const img = sigma[tauA - 1];
+      steps.push({ b, a, tauA, image: img });
+    }
+    const tauType = cycleType(tau);
+    const resType = cycleType(result);
+    return {
+      sigma: sigma.slice(),
+      sigmaInv,
+      tau: tau.slice(),
+      result,
+      tauStr: permFormatCycle(tau),
+      replacedStr: fmt(replacedNonTrivial),
+      resultStr: permFormatCycle(result),
+      tauAllCycles,
+      replacedAllCycles,
+      resultCycles: permToDisjointCycles(result, false),
+      steps,
+      tauCycleType: tauType,
+      resultCycleType: resType,
+      sameCycleType: tauType.length === resType.length && tauType.every((v, i) => v === resType[i]),
+      tauOrder: permOrder(tau),
+      resultOrder: permOrder(result),
+      tauParity: permParity(tau),
+      resultParity: permParity(result),
+    };
+  }
+
   function generateSn(n) {
     const results = [];
     const used = new Array(n + 1).fill(false);
@@ -659,6 +703,46 @@
     }
 
     return { subgroups: list, edges };
+  }
+
+  // Subgroup complex product HK vs KH (习题 p.10-11, p.18-19)
+  function subgroupProduct(G, setH, setK) {
+    const H = Array.from(new Set(setH)).sort((a, b) => a - b);
+    const K = Array.from(new Set(setK)).sort((a, b) => a - b);
+    const kSet = new Set(K);
+    const hkSet = new Set();
+    const khSet = new Set();
+    const hkPairs = [];
+    for (const h of H) {
+      for (const k of K) {
+        const pHK = G.mul(h, k);
+        const pKH = G.mul(k, h);
+        hkSet.add(pHK);
+        khSet.add(pKH);
+        hkPairs.push({ h, k, prod: pHK });
+      }
+    }
+    const HK = Array.from(hkSet).sort((a, b) => a - b);
+    const KH = Array.from(khSet).sort((a, b) => a - b);
+    const intersection = H.filter((x) => kSet.has(x));
+    const commutes = HK.length === KH.length && HK.every((v, i) => v === KH[i]);
+    const hkInfo = analyzeSubset(G, HK);
+    const hInfo = analyzeSubset(G, H);
+    const kInfo = analyzeSubset(G, K);
+    return {
+      H,
+      K,
+      HK,
+      KH,
+      intersection,
+      hkPairs,
+      commutes,
+      isSubgroup: hkInfo.isSubgroup,
+      hkInfo,
+      hInfo,
+      kInfo,
+      expectedSize: intersection.length ? (H.length * K.length) / intersection.length : H.length * K.length,
+    };
   }
 
   function buildQuotientGroup(G, NIndices) {
@@ -1423,14 +1507,834 @@
     };
   }
 
+  // =========================================================================
+  // 8. Chapter 7: Posets, Lattices & Boolean Algebras
+  // =========================================================================
+
+  function hasseEdges(leq) {
+    const n = leq.length;
+    const edges = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (i === j || !leq[i][j]) continue;
+        let covered = true;
+        for (let k = 0; k < n; k++) {
+          if (k !== i && k !== j && leq[i][k] && leq[k][j]) {
+            covered = false;
+            break;
+          }
+        }
+        if (covered) edges.push([i, j]);
+      }
+    }
+    // Longest-path height from minimal elements for layered Hasse rendering
+    const parents = Array.from({ length: n }, () => []);
+    for (const [lo, hi] of edges) parents[hi].push(lo);
+    const memo = new Array(n).fill(-1);
+    function getRank(u, visiting) {
+      if (memo[u] >= 0) return memo[u];
+      if (visiting.has(u)) return 0;
+      visiting.add(u);
+      let r = 0;
+      for (const p of parents[u]) {
+        r = Math.max(r, getRank(p, visiting) + 1);
+      }
+      visiting.delete(u);
+      memo[u] = r;
+      return r;
+    }
+    const vis = new Set();
+    const rank = Array.from({ length: n }, (_, i) => getRank(i, vis));
+    const maxRank = rank.reduce((m, r) => Math.max(m, r), 0);
+    const layers = Array.from({ length: maxRank + 1 }, () => []);
+    for (let i = 0; i < n; i++) layers[rank[i]].push(i);
+    return { edges, rank, maxRank, layers };
+  }
+
+  function buildLatticeFromPoset(spec) {
+    const n = spec.labels.length;
+    const leq = spec.leq.map((row) => row.slice());
+    let reflexive = true;
+    let antisymmetric = true;
+    let transitive = true;
+    let posetWitness = null;
+
+    for (let i = 0; i < n; i++) {
+      if (!leq[i][i] && reflexive) {
+        reflexive = false;
+        posetWitness = { kind: 'reflexive', a: i };
+      }
+      for (let j = 0; j < n; j++) {
+        if (i !== j && leq[i][j] && leq[j][i] && antisymmetric) {
+          antisymmetric = false;
+          if (!posetWitness) posetWitness = { kind: 'antisymmetric', a: i, b: j };
+        }
+        if (!leq[i][j]) continue;
+        for (let k = 0; k < n; k++) {
+          if (leq[j][k] && !leq[i][k] && transitive) {
+            transitive = false;
+            if (!posetWitness) posetWitness = { kind: 'transitive', a: i, b: j, c: k };
+          }
+        }
+      }
+    }
+
+    const isPoset = reflexive && antisymmetric && transitive;
+    const meetTable = Array.from({ length: n }, () => new Array(n).fill(null));
+    const joinTable = Array.from({ length: n }, () => new Array(n).fill(null));
+    const missingMeetPairs = [];
+    const missingJoinPairs = [];
+
+    if (isPoset) {
+      for (let a = 0; a < n; a++) {
+        for (let b = 0; b < n; b++) {
+          const lbs = [];
+          const ubs = [];
+          for (let x = 0; x < n; x++) {
+            if (leq[x][a] && leq[x][b]) lbs.push(x);
+            if (leq[a][x] && leq[b][x]) ubs.push(x);
+          }
+          let glb = null;
+          for (const m of lbs) {
+            if (lbs.every((x) => leq[x][m])) {
+              glb = m;
+              break;
+            }
+          }
+          let lub = null;
+          for (const j of ubs) {
+            if (ubs.every((x) => leq[j][x])) {
+              lub = j;
+              break;
+            }
+          }
+          meetTable[a][b] = glb;
+          joinTable[a][b] = lub;
+          if (glb === null && a <= b) missingMeetPairs.push([a, b]);
+          if (lub === null && a <= b) missingJoinPairs.push([a, b]);
+        }
+      }
+    }
+
+    const isLattice = isPoset && missingMeetPairs.length === 0 && missingJoinPairs.length === 0;
+    let bottom = null;
+    let top = null;
+    if (isPoset) {
+      for (let x = 0; x < n; x++) {
+        if (bottom === null && leq[x].every(Boolean)) bottom = x;
+        if (top === null && leq.every((row) => row[x])) top = x;
+      }
+    }
+
+    const { edges, rank, maxRank, layers } = isPoset
+      ? hasseEdges(leq)
+      : { edges: [], rank: new Array(n).fill(0), maxRank: 0, layers: [Array.from({ length: n }, (_, i) => i)] };
+
+    return {
+      id: spec.id || 'poset',
+      name: spec.name || spec.id || 'Poset',
+      n,
+      labels: spec.labels.slice(),
+      latexLabels: (spec.latexLabels || spec.labels).slice(),
+      relSymbol: spec.relSymbol || '\\le',
+      meetSymbol: spec.meetSymbol || '\\times',
+      joinSymbol: spec.joinSymbol || '\\oplus',
+      leq,
+      edges,
+      rank,
+      maxRank,
+      layers,
+      meetTable,
+      joinTable,
+      isPoset,
+      posetChecks: { reflexive, antisymmetric, transitive, witness: posetWitness },
+      isLattice,
+      missingMeetPairs,
+      missingJoinPairs,
+      bottom,
+      top,
+      coords: spec.coords ? spec.coords.map((c) => ({ ...c })) : null,
+      algChecks: spec.algChecks || null,
+    };
+  }
+
+  function buildLatticeFromAlgebra(spec) {
+    const n = spec.labels.length;
+    const M = spec.meetTable;
+    const J = spec.joinTable;
+    const checkOp = (op) => {
+      let comm = true;
+      let assoc = true;
+      let idem = true;
+      let witness = null;
+      for (let a = 0; a < n; a++) {
+        if (op[a][a] !== a && idem) {
+          idem = false;
+          witness = { law: 'idempotent', a };
+        }
+        for (let b = 0; b < n; b++) {
+          if (op[a][b] !== op[b][a] && comm) {
+            comm = false;
+            if (!witness) witness = { law: 'commutative', a, b };
+          }
+          for (let c = 0; c < n; c++) {
+            if (op[op[a][b]][c] !== op[a][op[b][c]] && assoc) {
+              assoc = false;
+              if (!witness) witness = { law: 'associative', a, b, c };
+            }
+          }
+        }
+      }
+      return { comm, assoc, idem, witness };
+    };
+    const mChk = checkOp(M);
+    const jChk = checkOp(J);
+    let absMJ = true;
+    let absJM = true;
+    let absWitness = null;
+    for (let a = 0; a < n; a++) {
+      for (let b = 0; b < n; b++) {
+        if (M[a][J[a][b]] !== a && absMJ) {
+          absMJ = false;
+          absWitness = { law: 'absMJ', a, b };
+        }
+        if (J[a][M[a][b]] !== a && absJM) {
+          absJM = false;
+          if (!absWitness) absWitness = { law: 'absJM', a, b };
+        }
+      }
+    }
+    const isAlgebraicLattice = mChk.comm && mChk.assoc && jChk.comm && jChk.assoc && absMJ && absJM;
+    // Def 7.2.2 -> Thm 7.2.1: a <= b <==> a * b = a
+    const leq = Array.from({ length: n }, (_, a) =>
+      Array.from({ length: n }, (_, b) => M[a][b] === a)
+    );
+    return buildLatticeFromPoset({
+      ...spec,
+      leq,
+      algChecks: {
+        isAlgebraicLattice,
+        commMeet: mChk.comm,
+        commJoin: jChk.comm,
+        assocMeet: mChk.assoc,
+        assocJoin: jChk.assoc,
+        idemMeet: mChk.idem,
+        idemJoin: jChk.idem,
+        absMeetJoin: absMJ,
+        absJoinMeet: absJM,
+        witness: mChk.witness || jChk.witness || absWitness,
+      },
+    });
+  }
+
+  function dualLattice(L) {
+    const n = L.n;
+    const dualLeq = Array.from({ length: n }, (_, i) =>
+      Array.from({ length: n }, (_, j) => L.leq[j][i])
+    );
+    const swapMap = {
+      '\\times': '\\oplus',
+      '\\oplus': '\\times',
+      '\\cap': '\\cup',
+      '\\cup': '\\cap',
+      '\\land': '\\lor',
+      '\\lor': '\\land',
+      '\\gcd': '\\mathrm{lcm}',
+      '\\mathrm{lcm}': '\\gcd',
+    };
+    const dualRelMap = {
+      '\\le': '\\ge',
+      '\\ge': '\\le',
+      '\\subseteq': '\\supseteq',
+      '\\supseteq': '\\subseteq',
+      D: 'D^*',
+      'D^*': 'D',
+      '\\Leftarrow': '\\Rightarrow',
+      '\\Rightarrow': '\\Leftarrow',
+    };
+    return buildLatticeFromPoset({
+      id: `${L.id}_dual`,
+      name: `${L.name} (对偶格 L*)`,
+      labels: L.labels,
+      latexLabels: L.latexLabels,
+      leq: dualLeq,
+      relSymbol: dualRelMap[L.relSymbol] || `(${L.relSymbol})^*`,
+      meetSymbol: swapMap[L.meetSymbol] || L.joinSymbol,
+      joinSymbol: swapMap[L.joinSymbol] || L.meetSymbol,
+      coords: L.coords ? L.coords.map((c) => ({ x: c.x, y: 1 - c.y })) : null,
+    });
+  }
+
+  function findForbiddenSublattices(L, cap = 24) {
+    if (!L.isLattice) {
+      return { hasN5: false, n5List: [], firstN5: null, hasM3: false, m3List: [], firstM3: null, isModular: false, isDistributive: false };
+    }
+    const n = L.n;
+    const M = L.meetTable;
+    const J = L.joinTable;
+    const n5List = [];
+    const n5Keys = new Set();
+    for (let a = 0; a < n; a++) {
+      for (let c = 0; c < n; c++) {
+        if (a === c || !L.leq[a][c]) continue;
+        for (let b = 0; b < n; b++) {
+          if (L.leq[a][b] || L.leq[b][a] || L.leq[c][b] || L.leq[b][c]) continue;
+          const o = M[a][b];
+          const i = J[a][b];
+          if (M[c][b] === o && J[c][b] === i) {
+            const key = [o, a, c, b, i].sort((x, y) => x - y).join(',');
+            if (!n5Keys.has(key)) {
+              n5Keys.add(key);
+              if (n5List.length < cap) n5List.push({ o, a, c, b, i, elements: [o, a, c, b, i] });
+            }
+          }
+        }
+      }
+    }
+    const m3List = [];
+    for (let x = 0; x < n && m3List.length < cap; x++) {
+      for (let y = x + 1; y < n && m3List.length < cap; y++) {
+        const o = M[x][y];
+        const i = J[x][y];
+        if (o === x || o === y || i === x || i === y) continue;
+        for (let z = y + 1; z < n && m3List.length < cap; z++) {
+          if (o === z || i === z) continue;
+          if (M[x][z] === o && M[y][z] === o && J[x][z] === i && J[y][z] === i) {
+            m3List.push({ o, x, y, z, i, elements: [o, x, y, z, i] });
+          }
+        }
+      }
+    }
+    return {
+      hasN5: n5List.length > 0,
+      n5List,
+      firstN5: n5List[0] || null,
+      hasM3: m3List.length > 0,
+      m3List,
+      firstM3: m3List[0] || null,
+      isModular: n5List.length === 0,
+      isDistributive: n5List.length === 0 && m3List.length === 0,
+    };
+  }
+
+  function analyzeLattice(L) {
+    if (!L.isLattice) {
+      return {
+        isPoset: L.isPoset,
+        isLattice: false,
+        isBounded: false,
+        isComplemented: false,
+        hasUniqueComplements: false,
+        isModular: false,
+        isDistributive: false,
+        isBooleanAlgebra: false,
+        isChain: false,
+        complements: [],
+        atoms: [],
+        coatoms: [],
+      };
+    }
+    const n = L.n;
+    const M = L.meetTable;
+    const J = L.joinTable;
+    const isBounded = L.bottom !== null && L.top !== null;
+    const complements = Array.from({ length: n }, () => []);
+    if (isBounded) {
+      for (let a = 0; a < n; a++) {
+        for (let b = 0; b < n; b++) {
+          if (M[a][b] === L.bottom && J[a][b] === L.top) {
+            complements[a].push(b);
+          }
+        }
+      }
+    }
+    const isComplemented = isBounded && complements.every((c) => c.length >= 1);
+    const hasUniqueComplements = isBounded && complements.every((c) => c.length === 1);
+    const noComplementElems = isBounded ? Array.from({ length: n }, (_, i) => i).filter((i) => complements[i].length === 0) : [];
+    const multiComplementElems = isBounded ? Array.from({ length: n }, (_, i) => i).filter((i) => complements[i].length > 1) : [];
+
+    let isDistributive = true;
+    let distWitness = null;
+    for (let a = 0; a < n && isDistributive; a++) {
+      for (let b = 0; b < n && isDistributive; b++) {
+        for (let c = 0; c < n; c++) {
+          const lhs = M[a][J[b][c]];
+          const rhs = J[M[a][b]][M[a][c]];
+          if (lhs !== rhs) {
+            isDistributive = false;
+            distWitness = { a, b, c, lhs, rhs };
+            break;
+          }
+        }
+      }
+    }
+
+    let isModular = true;
+    let modWitness = null;
+    for (let a = 0; a < n && isModular; a++) {
+      for (let c = 0; c < n && isModular; c++) {
+        if (!L.leq[a][c]) continue;
+        for (let b = 0; b < n; b++) {
+          const lhs = J[a][M[b][c]];
+          const rhs = M[J[a][b]][c];
+          if (lhs !== rhs) {
+            isModular = false;
+            modWitness = { a, b, c, lhs, rhs };
+            break;
+          }
+        }
+      }
+    }
+
+    let isChain = true;
+    for (let i = 0; i < n && isChain; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (!L.leq[i][j] && !L.leq[j][i]) {
+          isChain = false;
+          break;
+        }
+      }
+    }
+
+    const atoms = L.bottom === null ? [] : L.edges.filter(([lo]) => lo === L.bottom).map(([, hi]) => hi);
+    const coatoms = L.top === null ? [] : L.edges.filter(([, hi]) => hi === L.top).map(([lo]) => lo);
+    const isBooleanAlgebra = isBounded && isDistributive && isComplemented;
+
+    return {
+      isPoset: true,
+      isLattice: true,
+      isBounded,
+      bottom: L.bottom,
+      top: L.top,
+      complements,
+      isComplemented,
+      hasUniqueComplements,
+      noComplementElems,
+      multiComplementElems,
+      isDistributive,
+      distWitness,
+      isModular,
+      modWitness,
+      isBooleanAlgebra,
+      isChain,
+      atoms,
+      coatoms,
+    };
+  }
+
+  function checkSublattice(L, subsetIndices) {
+    const subset = Array.from(new Set(subsetIndices)).sort((a, b) => a - b);
+    const inSub = new Set(subset);
+    const meetFailures = [];
+    const joinFailures = [];
+    for (const a of subset) {
+      for (const b of subset) {
+        const m = L.meetTable[a][b];
+        const j = L.joinTable[a][b];
+        if (!inSub.has(m)) meetFailures.push({ a, b, res: m });
+        if (!inSub.has(j)) joinFailures.push({ a, b, res: j });
+      }
+    }
+    const isAlgebraicSublattice =
+      subset.length > 0 && meetFailures.length === 0 && joinFailures.length === 0;
+
+    // Induced poset check (Def 7.2.1')
+    const k = subset.length;
+    const subLeq = Array.from({ length: k }, (_, i) =>
+      Array.from({ length: k }, (_, j) => L.leq[subset[i]][subset[j]])
+    );
+    const inducedPoset = buildLatticeFromPoset({
+      id: `${L.id}_sub`,
+      name: '诱导子偏序集',
+      labels: subset.map((idx) => L.labels[idx]),
+      latexLabels: subset.map((idx) => L.latexLabels[idx]),
+      leq: subLeq,
+      relSymbol: L.relSymbol,
+      meetSymbol: L.meetSymbol,
+      joinSymbol: L.joinSymbol,
+    });
+    const isPosetSublattice = k > 0 && inducedPoset.isLattice;
+
+    // Boolean subalgebra check (Thm 7.5.2: closed under meet, join, and complement in B)
+    const info = analyzeLattice(L);
+    const compFailures = [];
+    let hasBottom = false;
+    let hasTop = false;
+    if (info.isBooleanAlgebra) {
+      hasBottom = inSub.has(L.bottom);
+      hasTop = inSub.has(L.top);
+      for (const a of subset) {
+        const comp = info.complements[a][0];
+        if (!inSub.has(comp)) compFailures.push({ a, comp });
+      }
+    }
+    const isBooleanSubalgebra =
+      info.isBooleanAlgebra &&
+      isAlgebraicSublattice &&
+      hasBottom &&
+      hasTop &&
+      compFailures.length === 0;
+
+    return {
+      subset,
+      isPosetSublattice,
+      isAlgebraicSublattice,
+      isStrictPosetOnly: isPosetSublattice && !isAlgebraicSublattice,
+      meetFailures,
+      joinFailures,
+      inducedPoset,
+      isBooleanSubalgebra,
+      compFailures,
+      hasBottom,
+      hasTop,
+    };
+  }
+
+  function checkLatticeMap(L1, L2, mapArr) {
+    const orderFailures = [];
+    const meetFailures = [];
+    const joinFailures = [];
+    const orderReflectFailures = [];
+    for (let a = 0; a < L1.n; a++) {
+      for (let b = 0; b < L1.n; b++) {
+        const ga = mapArr[a];
+        const gb = mapArr[b];
+        if (L1.leq[a][b] && !L2.leq[ga][gb]) orderFailures.push({ a, b, ga, gb });
+        if (L2.leq[ga][gb] && !L1.leq[a][b]) orderReflectFailures.push({ a, b, ga, gb });
+        const gm = mapArr[L1.meetTable[a][b]];
+        const mg = L2.meetTable[ga][gb];
+        if (gm !== mg) meetFailures.push({ a, b, lhs: gm, rhs: mg });
+        const gj = mapArr[L1.joinTable[a][b]];
+        const jg = L2.joinTable[ga][gb];
+        if (gj !== jg) joinFailures.push({ a, b, lhs: gj, rhs: jg });
+      }
+    }
+    const orderPreserving = orderFailures.length === 0;
+    const meetPreserving = meetFailures.length === 0;
+    const joinPreserving = joinFailures.length === 0;
+    const isHomomorphism = meetPreserving && joinPreserving;
+    const imageIndices = Array.from(new Set(mapArr)).sort((a, b) => a - b);
+    const isInjective = imageIndices.length === L1.n;
+    const isSurjective = imageIndices.length === L2.n;
+    const isBijective = isInjective && isSurjective;
+    const isIsomorphism = isHomomorphism && isBijective;
+    const imageSublattice = checkSublattice(L2, imageIndices);
+
+    const i1 = analyzeLattice(L1);
+    const i2 = analyzeLattice(L2);
+    const compFailures = [];
+    let preservesZero = null;
+    let preservesOne = null;
+    let isBooleanHom = false;
+    if (i1.isBooleanAlgebra && i2.isBooleanAlgebra) {
+      preservesZero = mapArr[L1.bottom] === L2.bottom;
+      preservesOne = mapArr[L1.top] === L2.top;
+      for (let a = 0; a < L1.n; a++) {
+        const gComp = mapArr[i1.complements[a][0]];
+        const compG = i2.complements[mapArr[a]][0];
+        if (gComp !== compG) compFailures.push({ a, gComp, compG });
+      }
+      isBooleanHom = isHomomorphism && preservesZero && preservesOne && compFailures.length === 0;
+    }
+
+    return {
+      orderPreserving,
+      orderFailures,
+      orderReflecting: orderReflectFailures.length === 0,
+      meetPreserving,
+      meetFailures,
+      joinPreserving,
+      joinFailures,
+      isHomomorphism,
+      isInjective,
+      isSurjective,
+      isBijective,
+      isIsomorphism,
+      imageIndices,
+      imageSublattice,
+      preservesZero,
+      preservesOne,
+      compFailures,
+      isBooleanHom,
+    };
+  }
+
+  function booleanBasisDecompose(L) {
+    const info = analyzeLattice(L);
+    if (!info.isBooleanAlgebra) return { isBoolean: false };
+    const atoms = info.atoms;
+    const dim = atoms.length;
+    const coords = [];
+    const atomDecomps = [];
+    for (let x = 0; x < L.n; x++) {
+      const bitArr = atoms.map((a) => (L.leq[a][x] ? 1 : 0));
+      const support = atoms.filter((a) => L.leq[a][x]);
+      coords.push(bitArr);
+      atomDecomps.push({
+        elem: x,
+        label: L.labels[x],
+        support,
+        supportLabels: support.map((a) => L.labels[a]),
+        bits: `(${bitArr.join(',')})`,
+      });
+    }
+    return {
+      isBoolean: true,
+      dim,
+      expectedSize: 1 << dim,
+      atoms,
+      atomLabels: atoms.map((a) => L.labels[a]),
+      coords,
+      atomDecomps,
+    };
+  }
+
+  // --- Preset Chapter 7 Lattice & Boolean Algebra Factories ---
+
+  function createDivisorLattice(N) {
+    const divs = divisors(N);
+    const leq = divs.map((a) => divs.map((b) => b % a === 0));
+    return buildLatticeFromPoset({
+      id: `S${N}`,
+      name: `正因子格 (S_${N}, D)`,
+      labels: divs.map(String),
+      latexLabels: divs.map(String),
+      leq,
+      relSymbol: 'D',
+      meetSymbol: '\\times',
+      joinSymbol: '\\oplus',
+    });
+  }
+
+  function createPowerSetLattice(items) {
+    const k = items.length;
+    const subsets = [];
+    for (let mask = 0; mask < (1 << k); mask++) {
+      let pop = 0;
+      const elems = [];
+      for (let i = 0; i < k; i++) {
+        if ((mask >> i) & 1) {
+          pop++;
+          elems.push(items[i]);
+        }
+      }
+      subsets.push({ mask, pop, elems });
+    }
+    subsets.sort((a, b) => a.pop - b.pop || a.mask - b.mask);
+    const leq = subsets.map((A) => subsets.map((B) => (A.mask & B.mask) === A.mask));
+    const labels = subsets.map((s) => (s.elems.length === 0 ? '∅' : `{${s.elems.join(',')}}`));
+    const latexLabels = subsets.map((s) => (s.elems.length === 0 ? '\\emptyset' : `\\{${s.elems.join(',')}\\}`));
+    const L = buildLatticeFromPoset({
+      id: `Rho_${items.join('')}`,
+      name: `幂集格 (ρ({${items.join(',')}}), ⊆)`,
+      labels,
+      latexLabels,
+      leq,
+      relSymbol: '\\subseteq',
+      meetSymbol: '\\cap',
+      joinSymbol: '\\cup',
+    });
+    L.masks = subsets.map((s) => s.mask);
+    return L;
+  }
+
+  function createChainLattice(n, labels = null) {
+    const labs = labels || Array.from({ length: n }, (_, i) => `c_${i + 1}`);
+    const leq = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => i <= j));
+    return buildLatticeFromPoset({
+      id: `Chain_${n}`,
+      name: `${n} 元全序链`,
+      labels: labs,
+      latexLabels: labs,
+      leq,
+      relSymbol: '\\le',
+      meetSymbol: '\\times',
+      joinSymbol: '\\oplus',
+    });
+  }
+
+  function createBooleanVectorLattice(k) {
+    const elems = [];
+    for (let mask = 0; mask < (1 << k); mask++) {
+      const bits = [];
+      let pop = 0;
+      for (let i = k - 1; i >= 0; i--) {
+        const b = (mask >> i) & 1;
+        bits.push(b);
+        pop += b;
+      }
+      elems.push({ mask, pop, bits, label: `(${bits.join(',')})` });
+    }
+    elems.sort((a, b) => a.pop - b.pop || a.mask - b.mask);
+    const leq = elems.map((A) => elems.map((B) => (A.mask & B.mask) === A.mask));
+    const L = buildLatticeFromPoset({
+      id: `B${k}`,
+      name: `开关/向量布尔代数 B_${k}`,
+      labels: elems.map((e) => e.label),
+      latexLabels: elems.map((e) => e.label),
+      leq,
+      relSymbol: '\\le',
+      meetSymbol: '\\cdot',
+      joinSymbol: '+',
+    });
+    L.masks = elems.map((e) => e.mask);
+    return L;
+  }
+
+  function createDiamondM3() {
+    // 0: 0, 1: a, 2: b, 3: c, 4: 1
+    const labels = ['0', 'a', 'b', 'c', '1'];
+    const leq = [
+      [true, true, true, true, true],
+      [false, true, false, false, true],
+      [false, false, true, false, true],
+      [false, false, false, true, true],
+      [false, false, false, false, true],
+    ];
+    return buildLatticeFromPoset({
+      id: 'M3',
+      name: '钻石格 M₃ (PPT L₃ p.47)',
+      labels,
+      leq,
+      coords: [
+        { x: 0.5, y: 0.88 },
+        { x: 0.2, y: 0.5 },
+        { x: 0.5, y: 0.5 },
+        { x: 0.8, y: 0.5 },
+        { x: 0.5, y: 0.12 },
+      ],
+    });
+  }
+
+  function createPentagonN5() {
+    // 0: 0, 1: a, 2: b, 3: c, 4: 1 (0 < a < b < 1, 0 < c < 1; PPT p.41: c has complements a, b)
+    const labels = ['0', 'a', 'b', 'c', '1'];
+    const leq = [
+      [true, true, true, true, true],
+      [false, true, true, false, true],
+      [false, false, true, false, true],
+      [false, false, false, true, true],
+      [false, false, false, false, true],
+    ];
+    return buildLatticeFromPoset({
+      id: 'N5',
+      name: '五角格 N₅ (PPT L₄ p.25/p.47)',
+      labels,
+      leq,
+      coords: [
+        { x: 0.5, y: 0.88 },
+        { x: 0.22, y: 0.63 },
+        { x: 0.22, y: 0.37 },
+        { x: 0.78, y: 0.5 },
+        { x: 0.5, y: 0.12 },
+      ],
+    });
+  }
+
+  function createTailedDiamond() {
+    // PPT p.41: bottom 0 < neck d < {a, b} < top 1 (a, b have no complement!)
+    const labels = ['0', 'd', 'a', 'b', '1'];
+    const leq = [
+      [true, true, true, true, true],
+      [false, true, true, true, true],
+      [false, false, true, false, true],
+      [false, false, false, true, true],
+      [false, false, false, false, true],
+    ];
+    return buildLatticeFromPoset({
+      id: 'TailedDiamond',
+      name: '带尾钻石格 (PPT p.41 缺补格)',
+      labels,
+      leq,
+      coords: [
+        { x: 0.5, y: 0.9 },
+        { x: 0.5, y: 0.66 },
+        { x: 0.26, y: 0.38 },
+        { x: 0.74, y: 0.38 },
+        { x: 0.5, y: 0.12 },
+      ],
+    });
+  }
+
+  function createCube8P21() {
+    // PPT p.21 exact labeling:
+    // Top: a1(0); Upper: a2(1), a5(4), a4(3); Lower: a6(5), a3(2), a8(7); Bottom: a7(6)
+    const labels = ['a₁', 'a₂', 'a₃', 'a₄', 'a₅', 'a₆', 'a₇', 'a₈'];
+    const latexLabels = ['a_1', 'a_2', 'a_3', 'a_4', 'a_5', 'a_6', 'a_7', 'a_8'];
+    const n = 8;
+    const leq = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (__, j) => i === j));
+    const coverPairs = [
+      [6, 5], [6, 2], [6, 7], // a7 -> a6, a3, a8
+      [5, 1], [5, 4],         // a6 -> a2, a5
+      [2, 1], [2, 3],         // a3 -> a2, a4
+      [7, 4], [7, 3],         // a8 -> a5, a4
+      [1, 0], [4, 0], [3, 0], // a2, a5, a4 -> a1
+    ];
+    for (const [lo, hi] of coverPairs) leq[lo][hi] = true;
+    for (let k = 0; k < n; k++) {
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+          if (leq[i][k] && leq[k][j]) leq[i][j] = true;
+        }
+      }
+    }
+    return buildLatticeFromPoset({
+      id: 'Cube8P21',
+      name: '8 元立方体格 L (PPT p.21)',
+      labels,
+      latexLabels,
+      leq,
+      coords: [
+        { x: 0.5, y: 0.1 },   // a1 top
+        { x: 0.22, y: 0.36 }, // a2
+        { x: 0.5, y: 0.64 },  // a3 = a2 * a4
+        { x: 0.78, y: 0.36 }, // a4
+        { x: 0.5, y: 0.36 },  // a5
+        { x: 0.22, y: 0.64 }, // a6
+        { x: 0.5, y: 0.9 },   // a7 bottom
+        { x: 0.78, y: 0.64 }, // a8
+      ],
+    });
+  }
+
+  function createPropositionLattice() {
+    // Ex 7.2.4 (PPT p.8): (S, <=) where A <= B means B -> A (i.e. A <== B)
+    // Bottom is T (P v ¬P), middle {P, ¬P}, Top is F (P ^ ¬P)
+    // sup{A,B} = A ^ B, inf{A,B} = A v B
+    const labels = ['T (P∨¬P)', 'P', '¬P', 'F (P∧¬P)'];
+    const latexLabels = ['T', 'P', '\\neg P', 'F'];
+    const leq = [
+      [true, true, true, true],
+      [false, true, false, true],
+      [false, false, true, true],
+      [false, false, false, true],
+    ];
+    return buildLatticeFromPoset({
+      id: 'PropImplies',
+      name: '命题逆蕴涵格 (S, ⇐) (PPT 例7.2.4)',
+      labels,
+      latexLabels,
+      leq,
+      relSymbol: '\\Leftarrow',
+      meetSymbol: '\\lor',
+      joinSymbol: '\\land',
+      coords: [
+        { x: 0.5, y: 0.86 },
+        { x: 0.28, y: 0.5 },
+        { x: 0.72, y: 0.5 },
+        { x: 0.5, y: 0.14 },
+      ],
+    });
+  }
+
   DM2.Math = {
     mod, gcd, egcd, lcm, modInv, isPrime, divisors, eulerPhi,
     frac, fracAdd, fracSub, fracMul, fracDiv, fracNeg, fracIsZero, fracEq, fracToString, fracToLatex,
     permIdentity, permCompose, permInverse, permEquals, permPow,
     permToDisjointCycles, permFromCycles, permToTranspositions,
-    permInversions, permOrder, permParity, permFormatCycle, generateSn,
+    permInversions, permOrder, permParity, permFormatCycle, permConjugate, generateSn,
     buildGroupFromTable, createZnAddGroup, createZpMulGroup, createV4Group, createSnGroup, createD4Group,
-    analyzeSubset, generateClosure, analyzeCosets, enumerateSubgroups, buildQuotientGroup,
+    analyzeSubset, generateClosure, analyzeCosets, enumerateSubgroups, subgroupProduct, buildQuotientGroup,
     polyDeg, polyFromIntR0, polyNormR0, polyAddR0, polySubR0, polyMulR0, polyDivModR0,
     polyMakeMonicR0, polyGcdExtR0, polyDerivR0, polyEvalR0, cyclotomicPoly,
     polyNormFp, polyAddFp, polySubFp, polyMulFp, polyDivModFp, polyMakeMonicFp,
@@ -1438,6 +2342,10 @@
     polyPowModFp, polyIsIrreducibleFp, polyFactorFp, eisensteinCheck, rationalRootsCheck,
     polyToLatex, gfElementToLatex, gfElementToPlain,
     getPrimitivePolynomials, buildGF,
+    hasseEdges, buildLatticeFromPoset, buildLatticeFromAlgebra, dualLattice,
+    analyzeLattice, findForbiddenSublattices, checkSublattice, checkLatticeMap, booleanBasisDecompose,
+    createDivisorLattice, createPowerSetLattice, createChainLattice, createBooleanVectorLattice,
+    createDiamondM3, createPentagonN5, createTailedDiamond, createCube8P21, createPropositionLattice,
   };
 
   if (typeof module !== 'undefined' && module.exports) {

@@ -12,15 +12,28 @@
   const { el, createSvg, htmlEl, PALETTE, bindTooltip } = DM2.Svg;
   const { renderTex } = DM2.KaTeX;
 
+  const groupCache = new Map();
   function makeGroup(key) {
-    if (key === 'Z12') return M.createZnAddGroup(12);
-    if (key === 'V4') return M.createV4Group();
-    if (key === 'S3') return M.createSnGroup(3);
-    return M.createD4Group();
+    if (groupCache.has(key)) return groupCache.get(key).G;
+    let G;
+    if (key === 'Z12') G = M.createZnAddGroup(12);
+    else if (key === 'V4') G = M.createV4Group();
+    else if (key === 'S3') G = M.createSnGroup(3);
+    else if (key === 'S4') G = M.createSnGroup(4);
+    else G = M.createD4Group();
+    groupCache.set(key, { G, subs: null });
+    return G;
+  }
+
+  function getSubgroupsCached(key) {
+    const G = makeGroup(key);
+    const entry = groupCache.get(key);
+    if (!entry.subs) entry.subs = M.enumerateSubgroups(G).subgroups;
+    return { G, subgroups: entry.subs };
   }
 
   function render(container, ctx) {
-    let tab = 'cyclic'; // 'cyclic' | 'coset' | 'subset'
+    let tab = 'cyclic'; // 'cyclic' | 'coset' | 'subset' | 'hk'
     let cycN = 12;
     let cycK = 5;
 
@@ -28,6 +41,10 @@
     let subIdx = 1; // index into enumerateSubgroups
     let showLeftCosets = true;
     let cauchyPrime = null;
+
+    let hkGrpKey = 'S3';
+    let hkIdxH = 1;
+    let hkIdxK = 2;
 
     let customSet = new Set([0]);
 
@@ -41,11 +58,14 @@
         tab = 'cyclic';
         cycN = 4;
         cycK = 1;
+      } else if (p === 'cyclic-z6') {
+        tab = 'cyclic';
+        cycN = 6;
+        cycK = 5;
       } else if (p === 'coset-normal-s3') {
         tab = 'coset';
         grpKey = 'S3';
-        const G = makeGroup('S3');
-        const subs = M.enumerateSubgroups(G).subgroups;
+        const { subgroups: subs } = getSubgroupsCached('S3');
         subIdx = subs.findIndex((s) => !s.isNormal);
         if (subIdx < 0) subIdx = 1;
         showLeftCosets = true;
@@ -53,8 +73,7 @@
       } else if (p === 'coset-z12') {
         tab = 'coset';
         grpKey = 'Z12';
-        const G = makeGroup('Z12');
-        const subs = M.enumerateSubgroups(G).subgroups;
+        const { subgroups: subs } = getSubgroupsCached('Z12');
         subIdx = subs.findIndex((s) => s.order === 3);
         if (subIdx < 0) subIdx = 1;
         showLeftCosets = true;
@@ -62,17 +81,24 @@
       } else if (p === 'coset-cauchy') {
         tab = 'coset';
         grpKey = 'S3';
-        const G = makeGroup('S3');
-        const subs = M.enumerateSubgroups(G).subgroups;
+        const { subgroups: subs } = getSubgroupsCached('S3');
         subIdx = subs.findIndex((s) => s.order === 3 && s.isNormal);
         if (subIdx < 0) subIdx = 1;
         showLeftCosets = true;
+        cauchyPrime = null;
         cauchyPrime = 3;
       } else if (p === 'coset-partition') {
         tab = 'coset';
         grpKey = 'D4';
-        const G = makeGroup('D4');
-        const subs = M.enumerateSubgroups(G).subgroups;
+        const { subgroups: subs } = getSubgroupsCached('D4');
+        subIdx = subs.findIndex((s) => s.order === 4 && s.isNormal);
+        if (subIdx < 0) subIdx = 1;
+        showLeftCosets = true;
+        cauchyPrime = null;
+      } else if (p === 'klein-v4-s4') {
+        tab = 'coset';
+        grpKey = 'S4';
+        const { subgroups: subs } = getSubgroupsCached('S4');
         subIdx = subs.findIndex((s) => s.order === 4 && s.isNormal);
         if (subIdx < 0) subIdx = 1;
         showLeftCosets = true;
@@ -81,6 +107,13 @@
         tab = 'subset';
         grpKey = 'Z12';
         customSet = new Set([0, 4, 8]);
+      } else if (p === 'subgroup-hk') {
+        tab = 'hk';
+        hkGrpKey = 'S3';
+        const { subgroups: subs } = getSubgroupsCached('S3');
+        const order2 = subs.filter((s) => s.order === 2).map((s) => s.idx);
+        hkIdxH = order2[0] !== undefined ? order2[0] : 1;
+        hkIdxK = order2[1] !== undefined ? order2[1] : 1;
       }
       renderAll();
     }
@@ -109,13 +142,18 @@
             className: `lab-tab ${tab === 'subset' ? 'active' : ''}`,
             onClick: () => { tab = 'subset'; renderAll(); },
           }, '子群判别条件一 / 二 / 三实验'),
+          htmlEl('button', {
+            className: `lab-tab ${tab === 'hk' ? 'active' : ''}`,
+            onClick: () => { tab = 'hk'; renderAll(); },
+          }, '子群乘积 HK vs KH (习题 p.10–19)'),
         ]),
       ]);
       container.appendChild(header);
 
       if (tab === 'cyclic') renderCyclicTab();
       else if (tab === 'coset') renderCosetTab();
-      else renderSubsetTab();
+      else if (tab === 'subset') renderSubsetTab();
+      else renderHKTab();
     }
 
     // -------------------------------------------------------------------------
@@ -318,8 +356,7 @@
     // Tab 2: Cosets Cake Slicing, Right aH vs Left Ha Overlay, Normal & Cauchy
     // -------------------------------------------------------------------------
     function renderCosetTab() {
-      const G = makeGroup(grpKey);
-      const { subgroups } = M.enumerateSubgroups(G);
+      const { G, subgroups } = getSubgroupsCached(grpKey);
       if (subIdx >= subgroups.length) subIdx = Math.min(1, subgroups.length - 1);
       const chosen = subgroups[subIdx];
       const cInfo = M.analyzeCosets(G, chosen.elements);
@@ -334,15 +371,21 @@
       const bar = htmlEl('div', { className: 'controls-bar' }, [
         htmlEl('div', { className: 'ctrl-group' }, [
           htmlEl('label', {}, '选择群 G：'),
-          ...['Z12', 'V4', 'S3', 'D4'].map((k) => htmlEl('button', {
+          ...['Z12', 'V4', 'S3', 'D4', 'S4'].map((k) => htmlEl('button', {
             className: `btn btn-sm ${grpKey === k ? 'active' : ''}`,
             onClick: () => {
               grpKey = k;
-              subIdx = 1;
+              const { subgroups: nextSubs } = getSubgroupsCached(k);
+              const defSub = k === 'S4' ? nextSubs.find((s) => s.order === 4 && s.isNormal) : null;
+              subIdx = defSub ? defSub.idx : 1;
               cauchyPrime = null;
               renderAll();
             },
-          }, k === 'Z12' ? 'Z₁₂ (循环)' : k === 'V4' ? 'V₄ (交换非循环)' : k === 'S3' ? 'S₃ (非交换6元)' : 'D₄ (非交换8元)')),
+          }, k === 'Z12' ? 'Z₁₂ (循环)'
+            : k === 'V4' ? 'V₄ (交换非循环)'
+              : k === 'S3' ? 'S₃ (非交换6元)'
+                : k === 'D4' ? 'D₄ (非交换8元)'
+                  : 'S₄ (24元 · 含V₄◅S₄)')),
         ]),
         htmlEl('div', { className: 'ctrl-group' }, [
           htmlEl('label', {}, '选择子群 H：'),
@@ -394,42 +437,53 @@
       ]));
       const body = htmlEl('div', { className: 'panel-body' });
       const box = htmlEl('div', { className: 'canvas-box' });
-      const hSvg = showLeftCosets ? 320 : 190;
+      const perRow = Math.min(6, Math.max(1, cInfo.rightCosets.length));
+      const cosetGridRows = Math.ceil(cInfo.rightCosets.length / perRow);
+      const maxCosetSize = cInfo.rightCosets.reduce((m, c) => Math.max(m, c.elements.length), 1);
+      const innerColsEst = Math.min(maxCosetSize, Math.max(1, Math.floor(((724 / perRow) - 16) / 52)));
+      const innerRows = Math.ceil(maxCosetSize / innerColsEst);
+      const cardH = Math.max(108, 46 + innerRows * 30);
+      const sectionH = 38 + cosetGridRows * (cardH + 10);
+      const hSvg = showLeftCosets ? sectionH * 2 + 18 : sectionH + 10;
       const svg = createSvg(760, hSvg);
       box.appendChild(svg);
 
       const renderCosetRow = (cosets, yBase, titleLabel) => {
         svg.appendChild(el('text', {
-          x: 18, y: yBase - 12, fill: 'var(--text-primary)', 'font-size': 12.5, 'font-weight': 800,
+          x: 18, y: yBase - 12, fill: 'var(--text-primary)', 'font-size': 12, 'font-weight': 800,
         }, titleLabel));
-        const totalGap = (cosets.length - 1) * 12;
-        const availW = 724 - totalGap;
-        const blockW = availW / cosets.length;
         cosets.forEach((cos, ci) => {
+          const rowBand = Math.floor(ci / perRow);
+          const colBand = ci % perRow;
+          const itemsInBand = Math.min(perRow, cosets.length - rowBand * perRow);
+          const totalGap = (itemsInBand - 1) * 10;
+          const blockW = (724 - totalGap) / itemsInBand;
           const col = PALETTE[ci % PALETTE.length];
-          const bx = 18 + ci * (blockW + 12);
+          const bx = 18 + colBand * (blockW + 10);
+          const by = yBase + rowBand * (cardH + 10);
           svg.appendChild(el('rect', {
-            x: bx, y: yBase, width: blockW, height: 108, rx: 10,
+            x: bx, y: by, width: blockW, height: cardH, rx: 10,
             fill: col, 'fill-opacity': 0.13, stroke: col, 'stroke-width': 2,
           }));
           svg.appendChild(el('text', {
-            x: bx + blockW / 2, y: yBase + 22, 'text-anchor': 'middle',
-            fill: col, 'font-size': 12.5, 'font-weight': 800,
-          }, `${cos.notation} (${cos.elements.length}元)`));
+            x: bx + blockW / 2, y: by + 20, 'text-anchor': 'middle',
+            fill: col, 'font-size': 11.5, 'font-weight': 800,
+          }, `${cos.notation.length > 14 ? cos.notation.slice(0, 13) + '…' : cos.notation} (${cos.elements.length})`));
 
-          const cols = Math.min(cos.elements.length, Math.max(1, Math.floor((blockW - 12) / 48)));
-          const cellW = (blockW - 16) / cols;
+          const cols = Math.min(cos.elements.length, Math.max(1, Math.floor((blockW - 12) / 50)));
+          const cellW = (blockW - 14) / cols;
           cos.elements.forEach((elemIdx, ei) => {
             const rowIdx = Math.floor(ei / cols);
             const colIdx = ei % cols;
-            const ex = bx + 8 + (colIdx + 0.5) * cellW;
-            const ey = yBase + 48 + rowIdx * 32;
+            const ex = bx + 7 + (colIdx + 0.5) * cellW;
+            const ey = by + 46 + rowIdx * 28;
             const isRep = elemIdx === cos.rep;
             const elemOrd = G.elementOrder(elemIdx);
             const isCauchyHit = cauchyPrime !== null && elemOrd === cauchyPrime;
-            const pillW = Math.min(48, cellW - 4);
+            const pillW = Math.min(62, cellW - 4);
+            const lbl = G.labels[elemIdx];
             svg.appendChild(el('rect', {
-              x: ex - pillW / 2, y: ey - 12, width: pillW, height: 24, rx: 6,
+              x: ex - pillW / 2, y: ey - 11, width: pillW, height: 22, rx: 6,
               fill: isCauchyHit ? 'var(--accent-amber)' : 'var(--bg-panel)',
               stroke: isRep ? col : 'var(--border-strong)',
               'stroke-width': isRep ? 2.2 : 1,
@@ -437,15 +491,15 @@
             svg.appendChild(el('text', {
               x: ex, y: ey + 4, 'text-anchor': 'middle',
               fill: isCauchyHit ? '#FFFFFF' : 'var(--text-primary)',
-              'font-size': 11, 'font-weight': isRep ? 800 : 600,
-            }, G.labels[elemIdx]));
+              'font-size': lbl.length > 6 ? 9 : 10.5, 'font-weight': isRep ? 800 : 600,
+            }, lbl));
           });
         });
       };
 
-      renderCosetRow(cInfo.rightCosets, 38, `右陪集划分：G = ${cInfo.rightCosets.map((c) => c.notation).join(' ∪ ')} （加粗边框为右代表系：{ ${cInfo.rightReps.map((r) => G.labels[r]).join(', ')} }）`);
+      renderCosetRow(cInfo.rightCosets, 34, `右陪集划分：共 ${cInfo.index} 个陪集 （加粗边框为右代表系：{ ${cInfo.rightReps.slice(0, 8).map((r) => G.labels[r]).join(', ')}${cInfo.rightReps.length > 8 ? ', …' : ''} }）`);
       if (showLeftCosets) {
-        renderCosetRow(cInfo.leftCosets, 186, `左陪集划分：G = ${cInfo.leftCosets.map((c) => c.notation).join(' ∪ ')} ${cInfo.isNormal ? '（与上方划分完全一致！）' : '（划分边界与上方发生错位！）'}`);
+        renderCosetRow(cInfo.leftCosets, 34 + sectionH, `左陪集划分：${cInfo.isNormal ? '完全重合 → 正规子群 H ◅ G！' : '划分边界与右陪集错位！'}`);
       }
 
       body.appendChild(box);
@@ -466,6 +520,156 @@
 
       panel.appendChild(body);
       container.appendChild(panel);
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab 4: Subgroup Complex Product HK vs KH & Normal Product HN (习题 p.10-19)
+    // -------------------------------------------------------------------------
+    function renderHKTab() {
+      const { G, subgroups } = getSubgroupsCached(hkGrpKey);
+      if (hkIdxH >= subgroups.length) hkIdxH = Math.min(1, subgroups.length - 1);
+      if (hkIdxK >= subgroups.length) hkIdxK = Math.min(2, subgroups.length - 1);
+      const subH = subgroups[hkIdxH];
+      const subK = subgroups[hkIdxK];
+      const prod = M.subgroupProduct(G, subH.elements, subK.elements);
+      const hkSet = new Set(prod.HK);
+      const khSet = new Set(prod.KH);
+
+      const bar = htmlEl('div', { className: 'controls-bar' }, [
+        htmlEl('div', { className: 'ctrl-group' }, [
+          htmlEl('label', {}, '底群 G：'),
+          ...['S3', 'D4', 'V4'].map((k) => htmlEl('button', {
+            className: `btn btn-sm ${hkGrpKey === k ? 'active' : ''}`,
+            onClick: () => {
+              hkGrpKey = k;
+              const { subgroups: ns } = getSubgroupsCached(k);
+              hkIdxH = Math.min(1, ns.length - 1);
+              hkIdxK = Math.min(2, ns.length - 1);
+              renderAll();
+            },
+          }, k === 'S3' ? 'S₃' : k === 'D4' ? 'D₄' : 'V₄ (Abel)')),
+        ]),
+        htmlEl('div', { className: 'ctrl-group' }, [
+          htmlEl('label', {}, '子群 H：'),
+          (() => {
+            const sel = htmlEl('select', { className: 'ctrl-select' });
+            subgroups.forEach((sg, i) => {
+              const o = htmlEl('option', { value: i }, `${sg.label} (阶 ${sg.order}${sg.isNormal ? ' · 正规' : ''})`);
+              if (i === hkIdxH) o.selected = true;
+              sel.appendChild(o);
+            });
+            sel.addEventListener('change', () => { hkIdxH = Number(sel.value); renderAll(); });
+            return sel;
+          })(),
+        ]),
+        htmlEl('div', { className: 'ctrl-group' }, [
+          htmlEl('label', {}, '子群 K：'),
+          (() => {
+            const sel = htmlEl('select', { className: 'ctrl-select' });
+            subgroups.forEach((sg, i) => {
+              const o = htmlEl('option', { value: i }, `${sg.label} (阶 ${sg.order}${sg.isNormal ? ' · 正规' : ''})`);
+              if (i === hkIdxK) o.selected = true;
+              sel.appendChild(o);
+            });
+            sel.addEventListener('change', () => { hkIdxK = Number(sel.value); renderAll(); });
+            return sel;
+          })(),
+        ]),
+        htmlEl('button', {
+          className: 'btn btn-sm',
+          onClick: () => {
+            hkGrpKey = 'S3';
+            const { subgroups: ns } = getSubgroupsCached('S3');
+            const o2 = ns.filter((s) => s.order === 2);
+            hkIdxH = o2[0].idx;
+            hkIdxK = o2[1].idx;
+            renderAll();
+          },
+        }, 'S₃ 反例: HK≠KH'),
+        htmlEl('button', {
+          className: 'btn btn-sm',
+          onClick: () => {
+            hkGrpKey = 'S3';
+            const { subgroups: ns } = getSubgroupsCached('S3');
+            hkIdxH = ns.find((s) => s.order === 2).idx;
+            hkIdxK = ns.find((s) => s.order === 3).idx;
+            renderAll();
+          },
+        }, 'S₃ 正规积: H·A₃=S₃'),
+      ]);
+      container.appendChild(bar);
+
+      const topBanner = htmlEl('div', { className: `formula-banner ${prod.isSubgroup ? 'info' : 'warn'}` }, [
+        htmlEl('div', {
+          innerHTML: renderTex(
+            `HK \\le G \\iff HK = KH \\quad\\text{｜}\\quad |HK| = \\frac{|H|\\cdot|K|}{|H \\cap K|} = \\frac{${subH.order}\\times ${subK.order}}{${prod.intersection.length}} = ${prod.expectedSize}`
+          ),
+        }),
+        htmlEl('span', { style: { fontSize: '12px' } },
+          prod.isSubgroup
+            ? `✓ 判定成立：HK = KH（共 ${prod.HK.length} 元），因此 HK 是 ${G.id} 的子群！${(subH.isNormal || subK.isNormal) ? '（其中至少一个因子为正规子群，由习题 p.18 必有 HN = NH 为子群）' : ''}`
+            : `✗ 判定失败：HK ≠ KH（虽 |HK| = |KH| = ${prod.HK.length}，但集合元素错位），且两者皆不满足乘积封闭，故 HK 不是子群！`),
+      ]);
+      container.appendChild(topBanner);
+
+      const grid = htmlEl('div', { className: 'split-wide', style: { marginTop: '12px' } });
+      container.appendChild(grid);
+
+      // Left: Multiplication Matrix H x K
+      const matPanel = htmlEl('div', { className: 'panel' });
+      matPanel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+        htmlEl('span', { className: 'panel-title' }, '子群乘积对照矩阵（主单元 h·k vs 斜标 k·h）'),
+      ]));
+      const matWrap = htmlEl('div', { className: 'alg-table-wrap' });
+      const tbl = htmlEl('table', { className: 'alg-table' });
+      tbl.appendChild(htmlEl('thead', {}, [
+        htmlEl('tr', {}, [
+          htmlEl('th', {}, `h ${G.opSymbol} k`),
+          ...prod.K.map((k) => htmlEl('th', {}, G.labels[k])),
+        ]),
+      ]));
+      const tb = htmlEl('tbody');
+      prod.H.forEach((h) => {
+        const row = htmlEl('tr', {}, [htmlEl('th', {}, G.labels[h])]);
+        prod.K.forEach((k) => {
+          const pHK = G.mul(h, k);
+          const pKH = G.mul(k, h);
+          const cls = pHK === pKH ? 'hl-ok' : (khSet.has(pHK) ? 'hl-blue' : 'hl-amber');
+          row.appendChild(htmlEl('td', { className: cls },
+            `${G.labels[pHK]}${pHK !== pKH ? ` (${G.labels[pKH]})` : ''}`));
+        });
+        tb.appendChild(row);
+      });
+      tbl.appendChild(tb);
+      matWrap.appendChild(tbl);
+      matPanel.appendChild(htmlEl('div', { className: 'panel-body' }, [matWrap]));
+      grid.appendChild(matPanel);
+
+      // Right: HK vs KH set comparison chips & Subgroup Check
+      const cmpPanel = htmlEl('div', { className: 'panel' });
+      cmpPanel.appendChild(htmlEl('div', { className: 'panel-head' }, [
+        htmlEl('span', { className: 'panel-title' }, '集合成员对比与交集'),
+        htmlEl('span', { className: `chip ${prod.commutes ? 'ok' : 'bad'}` }, prod.commutes ? 'HK = KH ✓' : 'HK ≠ KH ✗'),
+      ]));
+      const cmpBody = htmlEl('div', { className: 'panel-body' });
+      const mkSetRow = (title, elems, highlightMissSet) => {
+        return htmlEl('div', { style: { marginBottom: '10px' } }, [
+          htmlEl('div', { style: { fontSize: '12px', fontWeight: 700, marginBottom: '4px', color: 'var(--text-secondary)' } }, title),
+          htmlEl('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
+            elems.map((idx) => {
+              const diff = highlightMissSet && !highlightMissSet.has(idx);
+              return htmlEl('span', { className: `chip ${diff ? 'warn' : 'ok'}` }, `${G.labels[idx]}${diff ? ' (独占)' : ''}`);
+            })
+          ),
+        ]);
+      };
+      cmpBody.appendChild(mkSetRow(`H = { ${prod.H.map((i) => G.labels[i]).join(', ')} }（${subH.isNormal ? '正规 ◅' : '非正规'}）`, prod.H, null));
+      cmpBody.appendChild(mkSetRow(`K = { ${prod.K.map((i) => G.labels[i]).join(', ')} }（${subK.isNormal ? '正规 ◅' : '非正规'}）`, prod.K, null));
+      cmpBody.appendChild(mkSetRow(`H ∩ K = { ${prod.intersection.map((i) => G.labels[i]).join(', ')} }（|H∩K| = ${prod.intersection.length}，必为子群）`, prod.intersection, null));
+      cmpBody.appendChild(mkSetRow(`HK（|HK| = ${prod.HK.length}）`, prod.HK, khSet));
+      cmpBody.appendChild(mkSetRow(`KH（|KH| = ${prod.KH.length}）`, prod.KH, hkSet));
+      cmpPanel.appendChild(cmpBody);
+      grid.appendChild(cmpPanel);
     }
 
     // -------------------------------------------------------------------------

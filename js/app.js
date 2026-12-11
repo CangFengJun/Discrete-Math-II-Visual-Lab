@@ -1,11 +1,11 @@
-/* Main Application Controller: Routing, Theme, Global Search, 267-Card Dual-Link Drawer & Terms Modal */
+/* Main Application Controller: Routing, Theme, Global Search, Card Dual-Link Drawer & Terms Modal */
 (function (root) {
   'use strict';
 
   const DM2 = (root.DM2 = root.DM2 || {});
   const { htmlEl } = DM2.Svg;
 
-  const LAB_ORDER = ['overview', 'ch61', 'ch62', 'ch63', 'ch64', 'ch65', 'ch66', 'ch67', 'ch68'];
+  const LAB_ORDER = ['overview', 'ch61', 'ch62', 'ch63', 'ch64', 'ch65', 'ch66', 'ch67', 'ch68', 'ch71', 'ch72'];
 
   const FILTER_TYPES = [
     { key: 'all', label: '全部' },
@@ -44,7 +44,10 @@
     if (metaSub && knowledge.meta.totalCards) {
       const exPart = knowledge.meta.totalExample ? ` · ${knowledge.meta.totalExample} 例题` : '';
       const supPart = knowledge.meta.totalSupplement ? ` · ${knowledge.meta.totalSupplement} 补充` : '';
-      metaSub.textContent = `6.1–6.8 全章 · ${knowledge.meta.totalCards} 卡${exPart}${supPart} · ${knowledge.meta.totalHandwriting} 手写 · ${knowledge.meta.totalPitfall} 易错`;
+      metaSub.textContent = `6.1–7.5 全两章 · ${knowledge.meta.totalCards} 卡${exPart}${supPart} · ${knowledge.meta.totalHandwriting} 手写 · ${knowledge.meta.totalPitfall} 易错`;
+    }
+    if (searchInput && knowledge.meta.totalCards) {
+      searchInput.placeholder = `全局搜索 ${knowledge.meta.totalCards} 张卡片 / 定理 / 例题·补充结论 / 手写·易错（如 陪集、共轭、Stone、N₅）…`;
     }
 
     let currentLabId = 'overview';
@@ -141,13 +144,16 @@
 
       LAB_ORDER.forEach((labId, idx) => {
         if (idx === 1) {
-          navRail.appendChild(htmlEl('div', { className: 'nav-section-label', style: { marginTop: '6px' } }, '分章交互实验室 (6.1–6.8)'));
+          navRail.appendChild(htmlEl('div', { className: 'nav-section-label', style: { marginTop: '6px' } }, '第六章 群、环、域 (6.1–6.8)'));
+        }
+        if (idx === 9) {
+          navRail.appendChild(htmlEl('div', { className: 'nav-section-label', style: { marginTop: '8px' } }, '第七章 格与布尔代数 (7.2–7.5)'));
         }
         const lab = DM2.Labs[labId];
         const ch = chapterMap.get(labId);
         if (!lab) return;
 
-        const countText = ch ? `${ch.cardCount}卡` : `${knowledge.meta.totalCards || 267}全`;
+        const countText = ch ? `${ch.cardCount}卡` : `${knowledge.meta.totalCards || ''}全`;
         const item = htmlEl('button', {
           className: `nav-item ${currentLabId === labId ? 'active' : ''}`,
           onClick: () => navigate(labId, null),

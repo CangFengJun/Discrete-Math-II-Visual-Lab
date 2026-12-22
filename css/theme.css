@@ -39,6 +39,10 @@
   --accent-rose-soft: rgba(225, 29, 72, 0.12);
   --accent-green-soft: rgba(22, 163, 74, 0.12);
 
+  /* Search Highlight */
+  --search-hit-bg: rgba(251, 191, 36, 0.38);
+  --search-hit-text: #0F172A;
+
   /* Card 7-color palette (matching PDF) */
   --card-def-bg: #F8FAFF;
   --card-def-head: #EFF6FF;
@@ -119,6 +123,10 @@
   --accent-amber-soft: rgba(251, 191, 36, 0.18);
   --accent-rose-soft: rgba(251, 113, 133, 0.18);
   --accent-green-soft: rgba(74, 222, 128, 0.16);
+
+  /* Search Highlight */
+  --search-hit-bg: rgba(251, 191, 36, 0.30);
+  --search-hit-text: #FEF3C7;
 
   --card-def-bg: #0F1A33;
   --card-def-head: #132347;

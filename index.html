@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>《离散数学II》第六章 群·环·域 & 第七章 格·布尔代数 可视化工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563EB'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-size='13' font-weight='800' fill='%23fff'%3EGR%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./vendor/katex/katex.min.css">
   <link rel="stylesheet" href="./css/theme.css">
   <link rel="stylesheet" href="./css/app.css">
@@ -43,14 +44,44 @@
         <div class="drawer-header">
           <div class="drawer-title-row">
             <span id="drawer-title" class="drawer-title">知识卡片双链</span>
-            <div style="display:flex;gap:4px;">
+            <div class="drawer-actions">
+              <button id="btn-drawer-terms" class="btn btn-sm drawer-fs-only" title="查看本课程 PPT 绝对准则术语与记号对照表">📖 术语表</button>
+              <button id="btn-drawer-theme" class="btn btn-sm drawer-fs-only" title="切换明亮学术白板 / 暗色 3Blue1Brown 天文馆风">🌙 暗色</button>
+              <button id="btn-drawer-browser-fs" class="btn btn-sm drawer-fs-only" title="切换浏览器窗口全屏 (F11)">🖥 窗口全屏</button>
               <button id="btn-drawer-widen" class="btn btn-sm" title="切换抽屉宽度">⬌</button>
+              <button id="btn-drawer-fullscreen" class="btn btn-sm" title="全屏检索知识点"><span class="fs-icon">⛶</span><span class="fs-label"> 全屏</span></button>
               <button id="btn-drawer-close" class="btn btn-sm" title="收起抽屉">✕</button>
+            </div>
+          </div>
+          <div class="drawer-tools-row">
+            <div class="drawer-search-wrap drawer-fs-only">
+              <span class="search-icon">🔍</span>
+              <input id="drawer-search" class="search-input drawer-search-input" type="text" placeholder="全屏检索 卡片 / 定理 / 例题·补充结论 / 手写·易错（支持空格多关键词，如 陪集 正规）…">
+              <button id="drawer-search-clear" class="search-clear" title="清空搜索">✕</button>
+            </div>
+            <div class="drawer-font-ctrl" role="group" aria-label="字号调节">
+              <span class="font-ctrl-label">字号</span>
+              <button id="btn-font-dec" class="btn btn-sm font-step-btn" title="减小字号 (Alt+-)">A-</button>
+              <input id="drawer-font-range" class="ctrl-range drawer-font-range" type="range" min="80" max="180" step="5" value="100" aria-label="知识卡片字号缩放">
+              <button id="btn-font-reset" class="btn btn-sm font-value-btn" title="点击恢复默认字号 100% (Alt+0)">100%</button>
+              <button id="btn-font-inc" class="btn btn-sm font-step-btn" title="增大字号 (Alt+=)">A+</button>
+            </div>
+            <div class="drawer-layout-ctrl drawer-fs-only" role="group" aria-label="视图布局">
+              <button id="btn-layout-grid" class="btn btn-sm" title="自适应多栏网格视图">⊞ 双栏</button>
+              <button id="btn-layout-list" class="btn btn-sm" title="居中单栏舒适阅读视图">☰ 单栏</button>
             </div>
           </div>
           <div id="drawer-filters" class="filter-pills"></div>
         </div>
-        <div id="drawer-cards" class="drawer-cards"></div>
+        <div class="drawer-body">
+          <nav id="drawer-outline" class="drawer-outline drawer-fs-only" aria-label="全章目录索引"></nav>
+          <div class="drawer-main-col">
+            <div id="drawer-cards-wrap" class="drawer-cards-wrap">
+              <div id="drawer-cards" class="drawer-cards"></div>
+            </div>
+            <button id="btn-drawer-top" class="btn btn-sm drawer-top-btn" title="回到顶部">↑ 顶部</button>
+          </div>
+        </div>
       </aside>
     </div>
   </div>

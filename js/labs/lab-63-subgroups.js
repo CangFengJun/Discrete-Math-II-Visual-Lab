@@ -85,7 +85,6 @@
         subIdx = subs.findIndex((s) => s.order === 3 && s.isNormal);
         if (subIdx < 0) subIdx = 1;
         showLeftCosets = true;
-        cauchyPrime = null;
         cauchyPrime = 3;
       } else if (p === 'coset-partition') {
         tab = 'coset';

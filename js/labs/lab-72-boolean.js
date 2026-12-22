@@ -71,7 +71,7 @@
         return {
           title: '引理 4 反例：B₁ → B₂ 格同态却非布尔同态！',
           L1: B1, L2: B2, defaultMap: [idx00, idx10],
-          note: '令 g((0))=(0,0), g((1))=(1,0)：它保持格运算 · 与 +（故为格同态），但 g((1))=(1,0)≠(1,1)=1_{B₂} 且不保补元，故不是布尔同态！',
+          note: '令 g((0))=(0,0), g((1))=(1,0)：它保持格运算 · 与 +（故为格同态），但 g((1))=(1,0)≠(1,1)=1（B₂ 顶元）且不保补元，故不是布尔同态！',
         };
       }
       // const_top: B2 -> B1 constant 1
@@ -130,7 +130,7 @@
             '7.4–7.5 特殊格与布尔代数',
             htmlEl('span', { className: 'lab-badge' }, 'p.38–78 · N₅/M₃ 禁子格 & Stone 定理'),
           ]),
-          htmlEl('p', { className: 'lab-desc' }, '有界、有余、模格（无 N₅）与分配格（无 N₅/M₃）交汇出布尔代数；任意有限布尔代数皆以原子为基底，同构于开关向量 B_n 与幂集 ρ(S)。'),
+          htmlEl('p', { className: 'lab-desc' }, '有界、有余、模格（无 N₅）与分配格（无 N₅/M₃）交汇出布尔代数；任意有限布尔代数皆以原子为基底，同构于开关向量 Bₙ 与幂集 ρ(S)。'),
         ]),
         htmlEl('div', { className: 'lab-tabs' }, [
           htmlEl('button', {
@@ -469,10 +469,10 @@
         className: `formula-banner ${subRes.isBooleanSubalgebra ? 'info' : 'warn'}`,
         style: { marginTop: '10px', fontSize: '12px' },
       }, [
-        htmlEl('strong', {}, `当前 S = { ${subRes.subset.map((i) => rho3.labels[i]).join(', ')} }（|S| = ${subRes.subset.length}，布尔子代数元数必为 2^k）`),
+        htmlEl('strong', {}, `当前 S = { ${subRes.subset.map((i) => rho3.labels[i]).join(', ') || '∅'} }（|S| = ${subRes.subset.length}，布尔子代数元数必为 2ᵏ）`),
         htmlEl('span', {},
           subRes.isBooleanSubalgebra
-            ? '✓ 满足 ∩, ∪ 与全集补运算三封闭，独立构成 2^k 元布尔代数！'
+            ? '✓ 满足 ∩, ∪ 与全集补运算三封闭，独立构成 2ᵏ 元布尔代数！'
             : `✗ 失败原因：${failNotes.join('；')}。（易错提醒：虽然有些子集本身在内部诱导下有界有余，但必须继承母代数的 0, 1 与补运算才是“子代数”！）`),
       ]));
 
@@ -611,7 +611,9 @@
     function renderBoolHomTab() {
       const sc = getBoolHomScenario(bHomScenario);
       const { L1, L2, defaultMap } = sc;
-      if (!bHomCustomMap || bHomCustomMap.length !== L1.n) bHomCustomMap = defaultMap.slice();
+      if (!bHomCustomMap || bHomCustomMap.length !== L1.n || bHomCustomMap.some((y) => y < 0 || y >= L2.n)) {
+        bHomCustomMap = defaultMap.slice();
+      }
       const chk = M.checkLatticeMap(L1, L2, bHomCustomMap);
 
       const bar = htmlEl('div', { className: 'controls-bar' }, [

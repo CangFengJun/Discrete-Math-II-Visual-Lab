@@ -549,7 +549,7 @@
           key: 'boolean',
           title: '布尔代数 (B, ·, +, ¯, 0, 1)',
           badge: '7.5 · 有界 + 有余 + 分配',
-          desc: '三圆交汇核心！有限布尔代数必有 2^n 元且由唯一极小元素基底张成，同构于 B_n 与幂集 ρ(S)（Stone 定理 7.5.8）。',
+          desc: '三圆交汇核心！有限布尔代数必有 2ⁿ 元且由唯一极小元素基底张成，同构于 Bₙ 与幂集 ρ(S)（Stone 定理 7.5.8）。',
           lab: 'ch72', preset: 'bool-stone-s30',
         },
       ];
@@ -564,35 +564,37 @@
       const svg = createSvg(580, 320);
 
       // Poset outer frame
-      svg.appendChild(el('rect', { x: 16, y: 14, width: 548, height: 292, rx: 16, fill: 'var(--bg-subtle)', stroke: 'var(--border-strong)', 'stroke-width': 2 }));
-      svg.appendChild(el('text', { x: 30, y: 36, fill: 'var(--text-primary)', 'font-size': 13, 'font-weight': 800 }, '偏序集 (S, ≤)'));
+      svg.appendChild(el('rect', { x: 14, y: 12, width: 552, height: 298, rx: 16, fill: 'var(--bg-subtle)', stroke: 'var(--border-strong)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 28, y: 34, fill: 'var(--text-primary)', 'font-size': 13, 'font-weight': 800 }, '偏序集 (S, ≤)'));
 
-      // Lattice ellipse
-      svg.appendChild(el('rect', { x: 32, y: 48, width: 516, height: 244, rx: 16, fill: 'var(--accent-blue)', 'fill-opacity': 0.06, stroke: 'var(--accent-blue)', 'stroke-width': 2 }));
-      svg.appendChild(el('text', { x: 46, y: 70, fill: 'var(--accent-blue)', 'font-size': 12.5, 'font-weight': 800 }, '格 Lattice (每对元素有 × 和 ⊕)'));
+      // Lattice box
+      svg.appendChild(el('rect', { x: 26, y: 52, width: 528, height: 246, rx: 16, fill: 'var(--accent-blue)', 'fill-opacity': 0.06, stroke: 'var(--accent-blue)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 40, y: 74, fill: 'var(--accent-blue)', 'font-size': 12.5, 'font-weight': 800 }, '格 Lattice (每对元素有 × 和 ⊕)'));
 
-      // Left circle: Modular -> Distributive
-      svg.appendChild(el('ellipse', { cx: 235, cy: 178, rx: 178, ry: 98, fill: 'var(--accent-teal)', 'fill-opacity': 0.11, stroke: 'var(--accent-teal)', 'stroke-width': 2 }));
-      svg.appendChild(el('text', { x: 96, y: 108, fill: 'var(--accent-teal)', 'font-size': 12, 'font-weight': 800 }, '模格 (无 N₅)'));
-      svg.appendChild(el('ellipse', { cx: 255, cy: 184, rx: 132, ry: 72, fill: 'var(--accent-green)', 'fill-opacity': 0.12, stroke: 'var(--accent-green)', 'stroke-width': 2 }));
-      svg.appendChild(el('text', { x: 158, y: 136, fill: 'var(--accent-green)', 'font-size': 12, 'font-weight': 800 }, '分配格 (无 N₅, M₃)'));
+      // Left ellipses: Modular -> Distributive
+      svg.appendChild(el('ellipse', { cx: 212, cy: 182, rx: 164, ry: 98, fill: 'var(--accent-teal)', 'fill-opacity': 0.1, stroke: 'var(--accent-teal)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 140, y: 104, fill: 'var(--accent-teal)', 'font-size': 12, 'font-weight': 800 }, '模格 (无 N₅)'));
+      svg.appendChild(el('ellipse', { cx: 218, cy: 190, rx: 138, ry: 60, fill: 'var(--accent-green)', 'fill-opacity': 0.12, stroke: 'var(--accent-green)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 126, y: 152, fill: 'var(--accent-green)', 'font-size': 11.5, 'font-weight': 800 }, '分配格 (无 N₅, M₃)'));
 
-      // Right circle: Bounded -> Complemented
-      svg.appendChild(el('ellipse', { cx: 365, cy: 184, rx: 156, ry: 88, fill: 'var(--accent-amber)', 'fill-opacity': 0.1, stroke: 'var(--accent-amber)', 'stroke-width': 2 }));
-      svg.appendChild(el('text', { x: 400, y: 120, fill: 'var(--accent-amber)', 'font-size': 12, 'font-weight': 800 }, '有界格 ⊃ 有余格'));
+      // Right ellipses: Bounded -> Complemented
+      svg.appendChild(el('ellipse', { cx: 382, cy: 186, rx: 158, ry: 94, fill: 'var(--accent-amber)', 'fill-opacity': 0.09, stroke: 'var(--accent-amber)', 'stroke-width': 2 }));
+      svg.appendChild(el('text', { x: 392, y: 112, fill: 'var(--accent-amber)', 'font-size': 11.5, 'font-weight': 800 }, '有界格 (含 0, 1)'));
+      svg.appendChild(el('ellipse', { cx: 398, cy: 186, rx: 124, ry: 74, fill: 'var(--accent-purple)', 'fill-opacity': 0.08, stroke: 'var(--accent-purple)', 'stroke-width': 1.8, 'stroke-dasharray': '4 3' }));
+      svg.appendChild(el('text', { x: 400, y: 134, fill: 'var(--accent-purple)', 'font-size': 11.5, 'font-weight': 800 }, '有余格 (每元皆有补)'));
 
-      // Intersection Core: Boolean Algebra
-      svg.appendChild(el('rect', { x: 252, y: 156, width: 124, height: 64, rx: 14, fill: 'var(--accent-purple)', 'fill-opacity': 0.25, stroke: 'var(--accent-purple)', 'stroke-width': 2.6 }));
-      svg.appendChild(el('text', { x: 314, y: 182, 'text-anchor': 'middle', fill: 'var(--text-primary)', 'font-size': 13, 'font-weight': 800 }, '布尔代数'));
-      svg.appendChild(el('text', { x: 314, y: 202, 'text-anchor': 'middle', fill: 'var(--accent-purple)', 'font-size': 11, 'font-weight': 700 }, '有限 ≅ B_n ≅ ρ(S)'));
+      // Intersection Core: Boolean Algebra (inside Distributive ∩ Complemented)
+      svg.appendChild(el('rect', { x: 274, y: 154, width: 80, height: 64, rx: 12, fill: 'var(--accent-purple)', 'fill-opacity': 0.24, stroke: 'var(--accent-purple)', 'stroke-width': 2.5 }));
+      svg.appendChild(el('text', { x: 314, y: 180, 'text-anchor': 'middle', fill: 'var(--text-primary)', 'font-size': 12.5, 'font-weight': 800 }, '布尔代数'));
+      svg.appendChild(el('text', { x: 314, y: 198, 'text-anchor': 'middle', fill: 'var(--accent-purple)', 'font-size': 10, 'font-weight': 700 }, '有限≅Bₙ≅ρ(S)'));
 
-      // Counterexample pins
+      // Counterexample pins placed inside their exact mathematical Venn regions
       const pins = [
-        { x: 96, y: 215, txt: 'N₅ (有余非模)', col: 'var(--accent-rose)', key: 'complemented' },
-        { x: 112, y: 175, txt: 'M₃ (模非分配)', col: 'var(--accent-amber)', key: 'modular' },
-        { x: 196, y: 230, txt: 'S₁₂/链 (分配缺补)', col: 'var(--accent-teal)', key: 'distributive' },
-        { x: 454, y: 222, txt: 'p.41带尾钻石 (缺补)', col: 'var(--accent-rose)', key: 'complemented' },
-        { x: 492, y: 74, txt: '非格偏序集', col: 'var(--text-muted)', key: 'poset' },
+        { x: 438, y: 30, txt: '非格偏序集', col: 'var(--text-muted)', key: 'poset' },
+        { x: 100, y: 192, txt: '无限链 ℤ (分配无界)', col: 'var(--accent-teal)', key: 'distributive' },
+        { x: 162, y: 224, txt: 'S₁₂ / p.41 (分配有界缺补)', col: 'var(--accent-rose)', key: 'distributive' },
+        { x: 278, y: 124, txt: 'M₃ (模有余非分配)', col: 'var(--accent-amber)', key: 'modular' },
+        { x: 406, y: 190, txt: 'N₅ (有余非模)', col: 'var(--accent-rose)', key: 'complemented' },
       ];
       pins.forEach((pin) => {
         const g = el('g', { className: 'svg-clickable' });

@@ -24,6 +24,28 @@
     return M.createDivisorLattice(6);
   }
 
+  function plainSym(sym) {
+    const map = {
+      '\\le': '≤',
+      '\\ge': '≥',
+      '\\subseteq': '⊆',
+      '\\supseteq': '⊇',
+      '\\Leftarrow': '⇐',
+      '\\Rightarrow': '⇒',
+      '\\times': '×',
+      '\\oplus': '⊕',
+      '\\cap': '∩',
+      '\\cup': '∪',
+      '\\land': '∧',
+      '\\lor': '∨',
+      '\\gcd': 'gcd',
+      '\\mathrm{lcm}': 'lcm',
+      D: 'D',
+      'D^*': 'D*',
+    };
+    return map[sym] || sym;
+  }
+
   function render(container, ctx) {
     let tab = 'dual'; // 'dual' | 'sublattice' | 'ineq' | 'hom'
 
@@ -88,7 +110,7 @@
         L3.name = 'L₃ = {a₂ < b₂ < c₂ < d₂}';
         return {
           title: 'p.33 反例 σ₃：保序双射却不是格同态！',
-          L1, L3, defaultMap: [0, 1, 2, 3],
+          L1, L2: L3, defaultMap: [0, 1, 2, 3],
           note: '定理 7.3.7 关键警示：仅保序（x≤y ⇒ g(x)≤g(y)）且一一对应仍不足以成为格同构！必须双向保序（等价于同态）。',
         };
       }
@@ -283,7 +305,13 @@
           ),
         }),
         htmlEl('span', { style: { fontSize: '12px' } },
-          `${L.id === 'PropImplies' ? '【PPT 例 7.2.4】在逆蕴涵关系 ⇐ 下，永假式 F 反而在顶层、永真式 T 在底层，且 sup=∧、inf=∨！' : isDual ? '对偶原理 (p.22)：把原图上下倒置即得对偶格 L*，原先的 × 变为 ⊕，原先的 ⊕ 变为 ×。' : `偏序与代数等价：a ${L.relSymbol} b 成立当且仅当 a ${L.meetSymbol} b = a（即 ${L.leq[pickA][pickB] ? '成立' : '当前 a, b 不满足'}）。`}`),
+          `${L.id === 'PropImplies'
+            ? '【PPT 例 7.2.4】在逆蕴涵关系 ⇐ 下，永假式 F 反而在顶层、永真式 T 在底层，且 sup = ∧、inf = ∨！'
+            : L.id === 'PropImplies_dual'
+              ? '【例 7.2.4 对偶 L*】翻转到常规蕴涵关系 ⇒ 后，T 回到顶层、F 回到底层，且 inf = ∧、sup = ∨。'
+              : isDual
+                ? '对偶原理 (p.22)：把原图上下倒置即得对偶格 L*，原先的 × 变为 ⊕，原先的 ⊕ 变为 ×。'
+                : `偏序与代数等价：a ${plainSym(L.relSymbol)} b 成立当且仅当 a ${plainSym(L.meetSymbol)} b = a（即当前 a, b ${L.leq[pickA][pickB] ? '满足偏序' : '不满足偏序'}）。`}`),
       ]));
       leftPanel.appendChild(leftBody);
       grid.appendChild(leftPanel);
@@ -324,8 +352,8 @@
         return wrap;
       };
 
-      rightBody.appendChild(mkTableCard(`× (最大下界)`, L.meetTable, 'hl-amber'));
-      rightBody.appendChild(mkTableCard(`⊕ (最小上界)`, L.joinTable, 'hl-ok'));
+      rightBody.appendChild(mkTableCard(`${plainSym(L.meetSymbol)} (最大下界)`, L.meetTable, 'hl-amber'));
+      rightBody.appendChild(mkTableCard(`${plainSym(L.joinSymbol)} (最小上界)`, L.joinTable, 'hl-ok'));
       rightPanel.appendChild(rightBody);
       grid.appendChild(rightPanel);
     }
@@ -443,13 +471,19 @@
       if (res.inducedPoset.n > 0) {
         const { svg: svgSub } = renderHasseDiagram(res.inducedPoset, { width: 320, height: 210 });
         rightBody.appendChild(htmlEl('div', { className: 'canvas-box' }, [svgSub]));
+      } else {
+        rightBody.appendChild(htmlEl('div', { className: 'canvas-box', style: { padding: '24px', textAlign: 'center', fontSize: '12.5px', color: 'var(--text-muted)' } },
+          '当前子集 S = ∅，点击左侧 Hasse 图节点即可添加元素。'));
       }
 
       const failNotes = [];
       if (res.meetFailures.length) {
         const f = res.meetFailures[0];
+        const indMeet = res.isPosetSublattice
+          ? res.inducedPoset.meetTable[res.subset.indexOf(f.a)][res.subset.indexOf(f.b)]
+          : null;
         failNotes.push(`× 逃逸见证：${L.labels[f.a]} × ${L.labels[f.b]} = ${L.labels[f.res]} ∉ S`
-          + `${res.isPosetSublattice ? `（但在 S 内部两者下界只有 ${L.labels[res.subset[res.inducedPoset.meetTable[res.subset.indexOf(f.a)][res.subset.indexOf(f.b)]]]}，所以 S 是半序子格而非代数子格！）` : ''}`);
+          + `${indMeet !== null ? `（但在 S 内部两者下界只有 ${L.labels[res.subset[indMeet]]}，所以 S 是半序子格而非代数子格！）` : ''}`);
       }
       if (res.joinFailures.length) {
         const f = res.joinFailures[0];
@@ -507,7 +541,17 @@
             ['S30', '(S₃₀, D) 布尔格'],
           ].map(([k, lbl]) => htmlEl('button', {
             className: `btn btn-sm ${ineqLatKey === k ? 'active' : ''}`,
-            onClick: () => { ineqLatKey = k; ineqA = 1; ineqB = Math.min(2, buildNamedLattice(k).n - 1); ineqC = Math.min(3, buildNamedLattice(k).n - 1); renderAll(); },
+            onClick: () => {
+              ineqLatKey = k;
+              if (k === 'N5') {
+                ineqA = 1; ineqB = 3; ineqC = 2;
+              } else {
+                ineqA = 1;
+                ineqB = Math.min(2, buildNamedLattice(k).n - 1);
+                ineqC = Math.min(3, buildNamedLattice(k).n - 1);
+              }
+              renderAll();
+            },
           }, lbl)),
         ]),
         ...[['a', ineqA, (v) => { ineqA = v; }], ['b', ineqB, (v) => { ineqB = v; }], ['c', ineqC, (v) => { ineqC = v; }]].map(([name, val, setter]) =>
@@ -601,7 +645,7 @@
       ]));
 
       rBody.appendChild(htmlEl('div', { className: `formula-banner ${modEqHolds ? 'info' : 'warn'}` }, [
-        htmlEl('strong', {}, `② 定理 7.3.4 模不等式 & p.28 易错选项 D (${aLeC ? '当前前提 a ≤ c 成立' : '当前 premise a ≤ c 不成立！'})`),
+        htmlEl('strong', {}, `② 定理 7.3.4 模不等式 & p.28 易错选项 D (${aLeC ? '当前前提 a ≤ c 成立' : '当前前提 a ≤ c 不成立！'})`),
         htmlEl('div', {
           innerHTML: renderTex(
             `a\\oplus(b\\times c) = ${L.latexLabels[modL]},\\quad (a\\oplus b)\\times c = ${L.latexLabels[modR]} \\implies `
@@ -626,7 +670,9 @@
     function renderHomTab() {
       const sc = getHomScenarioData(homScenario);
       const { L1, L2, defaultMap } = sc;
-      if (!customMap || customMap.length !== L1.n) customMap = defaultMap.slice();
+      if (!customMap || customMap.length !== L1.n || customMap.some((y) => y < 0 || y >= L2.n)) {
+        customMap = defaultMap.slice();
+      }
       const mapCheck = M.checkLatticeMap(L1, L2, customMap);
 
       const bar = htmlEl('div', { className: 'controls-bar' }, [
@@ -692,11 +738,11 @@
       }
 
       const h1 = renderHasseDiagram(L1, {
-        width: 300, height: 270, highlightNodes: colorMap1,
+        width: 300, height: 270, padX: 36, highlightNodes: colorMap1,
         getSublabel: (i) => `↦${L2.labels[customMap[i]]}`,
       });
       const h2 = renderHasseDiagram(L2, {
-        width: 300, height: 270, highlightNodes: colorMap2,
+        width: 300, height: 270, padX: 36, highlightNodes: colorMap2,
       });
       dualGrid.appendChild(htmlEl('div', { className: 'canvas-box' }, [h1.svg]));
       dualGrid.appendChild(htmlEl('div', { className: 'canvas-box' }, [h2.svg]));
